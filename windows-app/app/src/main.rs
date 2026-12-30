@@ -129,6 +129,9 @@ fn main() {
         script += "window.APP_TEST_UPDATE=1;";
     }
     let trying = test || test_update;
+    if trying {
+        std::panic::set_hook(Box::new(|e| tested(&format!("crashed: {e}"))));
+    }
 
     let events = EventLoopBuilder::<Say>::with_user_event().build();
     let (quit, reply) = (events.create_proxy(), events.create_proxy());

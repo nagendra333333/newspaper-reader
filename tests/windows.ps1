@@ -50,9 +50,14 @@ if ($UpdateTo) {
 if ((Installed) -ne $Version) { throw "Expected version $Version." }
 $sample = (Resolve-Path (Join-Path $PSScriptRoot 'sample.pdf')).Path
 $run = Start-Process $app -ArgumentList '--self-test', "`"$sample`"" -PassThru
+$null = $run.Handle      # keeps the exit code readable
 if (-not $run.WaitForExit(420000)) { $run.Kill(); throw 'The app did not finish its test in 7 minutes.' }
 $said = if (Test-Path $result) { Get-Content $result -Raw } else { 'nothing' }
 "The app says: $said"
+if (-not $said.StartsWith('ok')) {
+  'Exit code 0x{0:X8}' -f $run.ExitCode
+  Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10); Level = 1, 2 } -ErrorAction SilentlyContinue | Select-Object -First 4 | ForEach-Object { "--- $($_.ProviderName)"; $_.Message }
+}
 if (-not $said.StartsWith("ok $Version")) { throw 'The test failed.' }
 Start-Process "$(Split-Path $app)\Uninstall.exe" -ArgumentList '/S' -Wait
 Start-Sleep 4
