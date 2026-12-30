@@ -446,7 +446,7 @@
   // the Windows app hands over a PDF chosen with "Open with"
   if (self.APP_FILE) fetch('open-file').then(async r => { if (r.ok) openFile(decodeURIComponent(r.headers.get('x-name')), await r.arrayBuffer(), true); }).catch(e => console.error(e));
 
-  const KEYS = NR.keys = [['J or K', 'Next or previous story'], ['← or →', 'Previous or next story in the popup, previous or next page outside it'], ['Enter', 'Open the marked story'], ['Space', 'Scroll down, Shift and Space to scroll up'], ['P', 'Photo or Text in the popup, Page or Reader outside it'], ['B', 'Bookmark the story'], ['C', 'Copy for AI'], ['L', 'Listen, or stop listening'], ['+ or −', 'Bigger or smaller text, or page'], ['D', 'Dictionary'], ['/', 'Search your papers'], ['?', 'This list'], ['Esc', 'Close or cancel']];
+  const KEYS = NR.keys = [['J or K', 'Next or previous story'], ['← or →', 'Previous or next story in the popup, previous or next page outside it'], ['Enter', 'Open the marked story'], ['Space', 'Scroll down, Shift and Space to scroll up'], ['P', 'Photo or Text in the popup, Page or Reader outside it'], ['B', 'Bookmark the story'], ['C', 'Copy for AI'], ['L', 'Listen, or stop listening'], ['+ or −', 'Bigger or smaller text, or page'], ['D', 'Dictionary panel, outside the popup'], ['/', 'Search your papers'], ['?', 'This list'], ['Esc', 'Close or cancel']];
   // the story the keys act on: the open one, or the marked one on the page
   const target = () => $('dlg').open ? showing?.s : pages[cur - 1]?.list[hotAt];
   async function move(d) {                             // J and K on the page: mark the next story without opening it
@@ -459,7 +459,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|TEXTAREA/.test(e.target.tagName) || e.defaultPrevented) return;
     const other = [...document.querySelectorAll('dialog[open]')].some(d => d !== $('dlg')); if (other) return; const pop = $('dlg').open, k = e.key.length === 1 ? e.key.toLowerCase() : e.key, onButton = e.target.closest?.('button,summary,a'), done = () => e.preventDefault();
     if (k === '?') { done(); return NR.showKeys?.(); } if (k === '/' && !pop) { done(); panel('find'); return $('q').focus(); }
-    if (k === 'd') { done(); return NR.dictionary?.(); }
+    if (k === 'd' && !pop) { done(); return NR.dictionary?.(); }
     if (!doc && !pop) return;
     if (NR.keyed?.(k, e)) return done();                // edit.js: keys while stories are being edited
     if (k === 'j' || k === 'k') { done(); const d = k === 'j' ? 1 : -1; return pop ? showing?.s && step(d) : move(d); }

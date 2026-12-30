@@ -14,7 +14,7 @@ If you already have the app, press **Check for updates** instead.
 - **Text settings:** size, line spacing, column width, font and thickness, with White, Warm, Sepia and Dark backgrounds.
 - **Select area:** drag over any part of a page to open just that part.
 - **Stories that continue on another page** are joined into one. If the app misses one, use **Link continuation** and click the rest. **Unlink** undoes a wrong join.
-- **Dictionary:** click any word in a story for its meaning in English, and in Tamil, Hindi, Telugu, Malayalam, Bengali, Marathi or Urdu if you choose one. **Hear it** says the word, **Slowly** says it slowly. It knows word forms (rose, from rise), phrases (repo rate) and the short forms of business pages (SEBI, IPO, NPA). It is built in, so it needs no internet.
+- **Dictionary:** select a word in a story, right-click it and choose **Meaning**. You get the meaning in English, and in Tamil, Hindi, Telugu, Malayalam, Bengali, Marathi or Urdu if you choose one. **Hear it** says the word, **Slowly** says it slowly. It knows word forms (rose, from rise), phrases (repo rate) and the short forms of business pages (SEBI, IPO, NPA). It is built in, so it needs no internet.
 - **Listen:** reads the story aloud and marks the sentence. Pause, skip a sentence, and change the speed or voice.
 - **Recent papers** open from the start page. The last 5 PDFs are kept (you can change this).
 
@@ -56,7 +56,7 @@ If you already have the app, press **Check for updates** instead.
 | `C` | Copy for AI |
 | `L` | Listen, or stop listening |
 | `+` / `−` | Bigger or smaller |
-| `D` | Dictionary |
+| `D` | Dictionary panel, outside the popup |
 | `/` | Search |
 | `?` | Show this list |
 
