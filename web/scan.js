@@ -2,7 +2,53 @@
    Runs beside the recognition engine (in a Web Worker) and in Node for tests. */
 const Scan = (() => {
   const med = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
-  const XL = /[acemnorsuvwxz]/, AL = /[bdfhklA-Z0-9]/;
+  const XL = /[acemnorsuvwxz]/, AL = /[bdfhklA-Z0-9]/, INDIC = /[\u0900-\u0dff]/;
+
+  const SURE = 70, at = (b, f) => ({ x0: +(b.x0 * f).toFixed(1), y0: +(b.y0 * f).toFixed(1), x1: +(b.x1 * f).toFixed(1), y1: +(b.y1 * f).toFixed(1) });      // below 70% a word is marked as unsure
+
+  /* ---- clean-up before reading: straighten, even out the paper, blank the margins ---- */
+  function tilt(g, W, H) {                   // how far the page leans, in degrees
+    const k = Math.max(1, Math.round(W / 900)), w = Math.floor(W / k), h = Math.floor(H / k), pt = [], row = new Float32Array(w), r = 14;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) n += g[(y * k + j) * W + x * k + i]; row[x] = n / (k * k); }
+      let sum = 0; for (let x = 0; x < Math.min(r, w); x++) sum += row[x];      // darker than its neighbours on the line = ink
+      for (let x = 0; x < w; x++) { if (x + r < w) sum += row[x + r]; if (x - r - 1 >= 0) sum -= row[x - r - 1]; const m = sum / (Math.min(w - 1, x + r) - Math.max(0, x - r) + 1); if (row[x] < m * .82) pt.push(x - w / 2, y); }
+    }
+    if (pt.length < 4000) return 0; const step = Math.max(2, Math.ceil(pt.length / 240000) * 2);
+    const score = a => { const t = Math.tan(a * Math.PI / 180), b = new Float32Array(h * 2 + 8); for (let i = 0; i < pt.length; i += step) { const y = pt[i + 1] - pt[i] * t + h * .1 + 2, q = y | 0, f = y - q; if (q >= 0 && q < b.length - 1) { b[q] += 1 - f; b[q + 1] += f; } } let s = 0; for (let i = 1; i < b.length; i++) { const d = b[i] - b[i - 1]; s += d * d; } return s; };
+    let best = 0, top = score(0); const zero = top; for (let a = -4; a <= 4.001; a += .2) { const s = score(a); if (s > top) { top = s; best = a; } }
+    const c = best; for (let a = c - .2; a <= c + .2001; a += .04) { const s = score(a); if (s > top) { top = s; best = a; } }
+    return top > zero * 1.04 && Math.abs(best) >= .08 ? +best.toFixed(2) : 0;
+  }
+  function turn(g, W, H, deg) {              // rotate about the middle; new corners are paper-white
+    const o = new Uint8Array(W * H).fill(255), a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), X = W / 2, Y = H / 2;
+    for (let y = 0; y < H; y++) { let u = -X * c - (y - Y) * s + X, v = -X * s + (y - Y) * c + Y, k = y * W; for (let x = 0; x < W; x++, k++, u += c, v += s) {
+      const i = u | 0, j = v | 0; if (u < 0 || v < 0 || i >= W - 1 || j >= H - 1) continue; const p = j * W + i, fx = u - i, fy = v - j;
+      o[k] = (g[p] * (1 - fx) + g[p + 1] * fx) * (1 - fy) + (g[p + W] * (1 - fx) + g[p + W + 1] * fx) * fy;
+    } } return o;
+  }
+  function even(g, W, H) {                   // divide by the colour of the paper around each spot, then sharpen the ink
+    const B = Math.max(24, Math.round(W / 60)), w = Math.ceil(W / B), h = Math.ceil(H / B), bg = new Float32Array(w * h), all = new Uint32Array(256);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = new Uint32Array(256); let n = 0; for (let y = j * B; y < Math.min(H, j * B + B); y += 2) for (let x = i * B; x < Math.min(W, i * B + B); x += 2) { q[g[y * W + x]]++; n++; } let t = 0, v = 255; while (v > 0 && (t += q[v]) < n * .12) v--; bg[j * w + i] = v; all[v]++; }
+    let t = 0, paper = 255; while (paper > 0 && (t += all[paper]) < w * h * .35) paper--; const least = paper * .5, m = new Float32Array(w * h);      // dark panels stay dark
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const v = bg[j * w + i]; if (v < least) { m[j * w + i] = paper; continue; } let n = 0, s = 0; for (let y = Math.max(0, j - 1); y <= Math.min(h - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(w - 1, i + 1); x++) if (bg[y * w + x] >= least) { n++; s += bg[y * w + x]; } m[j * w + i] = s / n; }
+    const dark = new Uint32Array(256), o = new Uint8Array(W * H); let k = 0;
+    for (let y = 0; y < H; y++) { const v = Math.max(0, Math.min(h - 1.001, (y + .5) / B - .5)), j = v | 0, fy = v - j, j1 = Math.min(h - 1, j + 1); for (let x = 0; x < W; x++, k++) { const u = Math.max(0, Math.min(w - 1.001, (x + .5) / B - .5)), i = u | 0, fx = u - i, i1 = Math.min(w - 1, i + 1), b = (m[j * w + i] * (1 - fx) + m[j * w + i1] * fx) * (1 - fy) + (m[j1 * w + i] * (1 - fx) + m[j1 * w + i1] * fx) * fy, z = Math.min(255, g[k] / b * 255); o[k] = z; if (!(x & 3 || y & 3)) dark[z | 0]++; } }
+    let n = 0, lo = 0; const total = dark.reduce((a, b) => a + b, 0); while (lo < 120 && (n += dark[lo]) < total * .02) lo++;
+    const map = new Uint8Array(256); for (let v = 0; v < 256; v++) { map[v] = 255 * Math.max(0, Math.min(1, (v - lo) / (250 - lo))); }      // gentle: a harder black and white loses thin letters
+    for (let i = 0; i < o.length; i++) o[i] = map[o[i]]; return o;
+  }
+  function margins(g, W, H) {                // dark scan edges, and specks outside the printed area, become paper
+    const dark = (x0, y0, x1, y1) => { let n = 0, d = 0; const sx = Math.max(1, (x1 - x0) >> 9), sy = Math.max(1, (y1 - y0) >> 9); for (let y = y0; y < y1; y += sy) for (let x = x0; x < x1; x += sx) { n++; if (g[y * W + x] < 110) d++; } return d / n; };
+    const s = Math.max(4, Math.round(W / 250)), e = { x0: 0, y0: 0, x1: W, y1: H }, far = .12, empty = .0025;
+    while (e.y0 < H * far && dark(0, e.y0, W, e.y0 + s) > .55) e.y0 += s; while (e.y1 > H * (1 - far) && dark(0, e.y1 - s, W, e.y1) > .55) e.y1 -= s;
+    while (e.x0 < W * far && dark(e.x0, 0, e.x0 + s, H) > .55) e.x0 += s; while (e.x1 > W * (1 - far) && dark(e.x1 - s, 0, e.x1, H) > .55) e.x1 -= s;
+    let { x0, y0, x1, y1 } = e;
+    while (y0 < H * .1 && dark(e.x0, y0, e.x1, y0 + s) < empty) y0 += s; while (y1 > H * .9 && dark(e.x0, y1 - s, e.x1, y1) < empty) y1 -= s; while (x0 < W * .1 && dark(x0, e.y0, x0 + s, e.y1) < empty) x0 += s; while (x1 > W * .9 && dark(x1 - s, e.y0, x1, e.y1) < empty) x1 -= s;
+    const p = s * 2, r = { x0: Math.max(e.x0, x0 - p), y0: Math.max(e.y0, y0 - p), x1: Math.min(e.x1, x1 + p), y1: Math.min(e.y1, y1 + p) };
+    for (let y = 0; y < H; y++) { if (y < r.y0 || y >= r.y1) g.fill(255, y * W, y * W + W); else { g.fill(255, y * W, y * W + r.x0); g.fill(255, y * W + r.x1, y * W + W); } } return r;
+  }
+  function clean(g, W, H) { const e = even(g, W, H), skew = tilt(e, W, H); g = skew ? turn(e, W, H, skew) : e; margins(g, W, H); return { g, skew }; }
 
   /* ---- small image helpers (g = grey bytes, W wide) ---- */
   function otsu(g, W, x0, y0, x1, y1) {
@@ -175,6 +221,11 @@ const Scan = (() => {
 
   // is the gap between two words really the white channel between two columns or beside a box?
   function channel(g, W, H, xa, xb, y0, y1, h) { return [.3, .05, .55].some(f => strip(g, W, H, Math.round(xa + (xb - xa) * f), Math.round(xa + (xb - xa) * (f + .4)), y0, y1, h)); }
+  // long words leave wide gaps in Indian scripts, so there the white must run on through about six lines
+  function gutter(g, W, H, xa, xb, y0, y1, h) {
+    const row = (a, b, y) => { let lo = 255, hi = 0; for (let x = a; x < b; x++) { const v = g[y * W + x]; if (v < lo) lo = v; if (v > hi) hi = v; } return lo < 170 && hi - lo > 30; };
+    return [.3, .05, .55].some(f => { const a = Math.round(xa + (xb - xa) * f), b = Math.round(xa + (xb - xa) * (f + .4)); if (b - a < 4) return false; let up = 0, dn = 0, bad = 0; for (let y = y0 | 0; y > 0 && bad < 3 && up < h * 12; y--) { row(a, b, y) ? bad++ : (up++, bad = 0); } bad = 0; for (let y = y0 | 0; y < H && bad < 3 && dn < h * 12; y++) { row(a, b, y) ? bad++ : (dn++, bad = 0); } return dn > (y1 - y0) * .8 && up + dn > h * 7; });
+  }
   function strip(g, W, H, a, b, y0, y1, h) {
     if (b - a < 4) return false;
     const clean = (p, q) => { let n = 0, bad = 0; for (let y = Math.max(0, p | 0); y < Math.min(H, q); y++) { n++; let lo = 255, hi = 0; for (let x = a; x < b; x++) { const v = g[y * W + x]; if (v < lo) lo = v; if (v > hi) hi = v; } if (lo < 170 && hi - lo > 30) bad++; } return n > h * 5 && bad / n < .03; };
@@ -196,6 +247,7 @@ const Scan = (() => {
   const weak = (l, W) => l.confidence < 72 && l.bbox.y1 - l.bbox.y0 > W / 1050 * 18 && l.bbox.x1 - l.bbox.x0 > W / 1050 * 30;
   const TALL = /[A-Zbdfhklt0-9]/;
   function page(blocks, g, W, H, read, line) {
+    for (const b of blocks) for (const p of b.paragraphs || []) for (const l of p.lines) for (const w of l.words) if (/[\u200b-\u200d]/.test(w.text)) w.text = w.text.replace(/\u200b|\u200c(?![\u0900-\u097f])|[\u200c\u200d]$/g, '');      // invisible joiners the engine adds in Tamil and Malayalam
     const voc = vocab(blocks);
     Scan.pitch = pitch(g, W, H, blocks.flatMap(b => (b.paragraphs || []).flatMap(p => p.lines.flatMap(l => l.words))));
     const L = [], u0 = W / 1050, rl = rules(g, W, H, u0), ar = areas(g, W, H, u0);
@@ -207,23 +259,25 @@ const Scan = (() => {
     }
     blocks.forEach((bl, bi) => { let dash = false; for (const pa of bl.paragraphs || []) for (const l of pa.lines) {
       const half = dash ? l.words[0] : null; dash = /[-\u00ad]\s*$/.test(l.text);
-      let ws = l.words.filter(w => w.text.trim() && !/^[^A-Za-z0-9&₹$€£%–—‘’“”'"(-]$/.test(w.text) && !(w.confidence < 45 && !/[A-Za-z0-9]{2}/.test(w.text)) && !/^[|\\_~—\-=.:;'‘’"“”*•]{1,3}$/.test(w.text.replace(/^[—–-]$/, 'x')));
+      let ws = l.words.filter(w => w.text.trim() && !/^[^A-Za-z0-9\u0900-\u0dff&₹$€£%–—‘’“”'"(-]$/.test(w.text) && !(w.confidence < 45 && !/[A-Za-z0-9\u0900-\u0dff]{2}/.test(w.text)) && !/^[|\\_~—\-=.:;'‘’"“”*•]{1,3}$/.test(w.text.replace(/^[—–-]$/, 'x')));
       if (!ws.length) continue;
       // a big first letter read as part of a line of small text
       const hs = ws.map(w => w.bbox.y1 - w.bbox.y0), mh = med(hs);
       if (ws.length > 1) for (let i = 0; i < Math.min(2, ws.length); i++) if (/^[A-Z0|l]$/.test(ws[i].text) && hs[i] > mh * 1.7) { const q = ws[i].bbox; L.push({ b: q, base: q.y1, ah: hs[i], xh: 0, nt: 1, bi: -1 - bi, conf: 90, s: ws[i].text.replace(/[|l]/, 'I').replace('0', 'O'), drop: true }); ws = ws.filter((_, k) => k !== i); break; }
       const cut = []; let cur = [ws[0]];
       const h = med(ws.map(w => w.bbox.y1 - w.bbox.y0));
-      for (let i = 1; i < ws.length; i++) { const a = ws[i - 1].bbox, b = ws[i].bbox, gap = b.x0 - a.x1; if (gap > h * (h > W / 105 ? 1.05 : 3.2) || (gap > h * (h > W / 105 ? .42 : .55) && channel(g, W, H, a.x1, b.x0, Math.min(a.y0, b.y0), Math.max(a.y1, b.y1), h)) || (gap > 2 && rl.vr.some(r => r.x0 > a.x1 - 2 && r.x1 < b.x0 + 2 && r.y0 < b.y1 && r.y1 > b.y0))) { cut.push(cur); cur = []; } cur.push(ws[i]); }
+      for (let i = 1; i < ws.length; i++) { const a = ws[i - 1].bbox, b = ws[i].bbox, gap = b.x0 - a.x1; if (gap > h * (h > W / 105 && !INDIC.test(l.text) ? 1.05 : 3.2) || (INDIC.test(l.text) ? gap > h * .7 && gutter(g, W, H, a.x1, b.x0, Math.min(a.y0, b.y0), Math.max(a.y1, b.y1), h) : gap > h * (h > W / 105 ? .42 : .55) && channel(g, W, H, a.x1, b.x0, Math.min(a.y0, b.y0), Math.max(a.y1, b.y1), h)) || (gap > 2 && rl.vr.some(r => r.x0 > a.x1 - 2 && r.x1 < b.x0 + 2 && r.y0 < b.y1 && r.y1 > b.y0))) { cut.push(cur); cur = []; } cur.push(ws[i]); }
       cut.push(cur);
       for (const c of cut) {
         const conf = c.reduce((n, w) => n + w.confidence * w.text.length, 0) / c.reduce((n, w) => n + w.text.length, 0), sy = c.flatMap(w => w.symbols);
         const tall = sy.filter(s => AL.test(s.text)).map(s => s.bbox.y1 - s.bbox.y0), low = sy.filter(s => XL.test(s.text)).map(s => s.bbox.y1 - s.bbox.y0);
-        const ah = tall.length > 1 ? med(tall) : low.length ? med(low) * 1.42 : tall[0] || 0; if (!ah) continue; const xh = low.length > 3 ? med(low) : 0;
+        const own = sy.filter(s => INDIC.test(s.text)).map(s => s.bbox.y1 - s.bbox.y0);      // letters of an Indian script
+        const row = l.rowAttributes || {}, mid = row.rowHeight - row.ascenders - row.descenders;
+        const ah = own.length ? (mid > 0 ? mid * 1.42 : med(own)) : tall.length > 1 ? med(tall) : low.length ? med(low) * 1.42 : tall[0] || 0; if (!ah) continue; const xh = low.length > 3 && !own.length ? med(low) : 0;
         const b = { x0: Math.min(...c.map(w => w.bbox.x0)), x1: Math.max(...c.map(w => w.bbox.x1)), y0: Math.min(...c.map(w => w.bbox.y0)), y1: Math.max(...c.map(w => w.bbox.y1)) };
-        const sure = c.some(w => w.confidence > 85 && /[A-Za-z]{4}/.test(w.text)); if ((conf < 50 && !sure) || (conf < 70 && !sure && inPic(b))) continue;
-        const base = med(sy.filter(s => /[A-Za-z0-9]/.test(s.text) && !/[gjpqyQJ]/.test(s.text)).map(s => s.bbox.y1)) || b.y1;
-        L.push({ b, base, ah, xh, nt: tall.length, bi, conf, s: c.map(w => /\d/.test(w.text) ? fixPrice(g, W, H, w) : w === half ? w.text : split(w, voc)).join(' ').replace(/\bAl\b(?![ -](?:Jazeera|Qaeda|Qaida|Arabiya|Nahyan|Maktoum|Thani|Saud|Gore|Pacino|Shabaab|Aqsa|Sharaa)|\.)/g, 'AI'), words: c });
+        const sure = c.some(w => w.confidence > 85 && /[A-Za-z]{4}|[\u0900-\u0dff]{4}/.test(w.text)); if ((conf < 50 && !sure) || (conf < 70 && !sure && inPic(b))) continue;
+        const e = own.length && l.baseline, base = e && e.x1 > e.x0 ? e.y0 + (e.y1 - e.y0) * ((b.x0 + b.x1) / 2 - e.x0) / (e.x1 - e.x0) : med(sy.filter(s => /[A-Za-z0-9]/.test(s.text) && !/[gjpqyQJ]/.test(s.text)).map(s => s.bbox.y1)) || b.y1;
+        L.push({ b, base, ah, xh, nt: tall.length, indic: own.length > 0, bi, conf, s: c.map(w => /\d/.test(w.text) ? fixPrice(g, W, H, w) : w === half ? w.text : split(w, voc)).join(' ').replace(/\bAl\b(?![ -](?:Jazeera|Qaeda|Qaida|Arabiya|Nahyan|Maktoum|Thani|Saud|Gore|Pacino|Shabaab|Aqsa|Sharaa)|\.)/g, 'AI'), words: c });
       }
     } });
     if (!L.length) return { W, H, items: [], hr: [], vr: [], panels: [], pics: ar.pics, glyphs: '', scan: true };
@@ -250,7 +304,7 @@ const Scan = (() => {
       for (const l of ls) {
         const m = med(ls.filter(z => Math.abs(z.ah - l.ah) <= Math.max(1.5, l.ah * .12)).map(z => z.ah));
         // one odd line in a column of body text is body text; a bold run keeps its own size
-        const odd = main && !l.bold && near(l, .3) && l.s.length > 3;
+        const odd = l.indic ? near(l, .6) && (main || l.words.length < 4) : main && !l.bold && near(l, .3) && l.s.length > 3; if (l.indic && odd) l.bold = false;
         const run = l.bold && ls.filter(z => z.bold && Math.abs(z.ah - l.ah) <= 2).length > 3;
         l.a = odd || (near(l, l.bold ? .06 : .1) && !run) || Math.abs(m - A) <= 1 ? A : m;
       }
@@ -309,8 +363,10 @@ const Scan = (() => {
     }
     const f = 1 / u, sz = l => +(l.a * f / .738).toFixed(1), P = { W: W * f, H: H * f, scan: true, glyphs: '' }, sc = r => ({ ...r, x0: r.x0 * f, x1: r.x1 * f, y0: r.y0 * f, y1: r.y1 * f });
     P.items = L.map(l => { const size = +(sz(l) * (l.cap ? .93 : 1)).toFixed(1), base = l.base * f; return { s: l.s, x0: l.b.x0 * f, x1: l.b.x1 * f, base, y0: base - size * .78, y1: base + size * .22, size, font: l.cap ? 'caption' : l.bold ? 'bold' : 'text', bold: l.bold && !l.cap, start: !!l.start }; });
+    P.low = L.flatMap(l => (l.words || []).filter(w => w.confidence < SURE && /[\p{L}\p{N}]/u.test(w.text)).map(w => ({ s: w.text, c: Math.max(1, Math.round(w.confidence)), ...at(w.bbox, f) })));
+    P.clear = L.reduce((n, l) => n + (l.words || []).reduce((k, w) => k + (w.confidence >= SURE ? w.text.length : 0), 0), 0);      // letters read clearly: tells the better of two readings
     P.hr = rl.hr.map(sc); P.vr = rl.vr.map(sc); P.pics = ar.pics.map(sc); P.panels = [...ar.panels, ...boxes(rl, u0).filter(p => L.filter(l => l.ah < A * 1.15 && l.b.y0 > p.y0 && l.b.y1 < p.y1 && l.b.x0 > p.x0 - 4 && l.b.x1 < p.x1 + 4).length > 4 && (p.x1 - p.x0) * (p.y1 - p.y0) < W * H * .6 && !ar.panels.some(q => Math.abs(q.x0 - p.x0) + Math.abs(q.x1 - p.x1) + Math.abs(q.y0 - p.y0) + Math.abs(q.y1 - p.y1) < 40 * u0))].map(sc); return P;
   }
-  return { med, XL, AL, otsu, shapes, patch, lead, GX, GY, fixPrice, split, vocab, unread, rowText, pitch: 0, findPitch: pitch, letter, page, rules, areas, model: null };
+  return { clean, tilt, turn, even, margins, med, XL, AL, otsu, shapes, patch, lead, GX, GY, fixPrice, split, vocab, unread, rowText, pitch: 0, findPitch: pitch, letter, page, rules, areas, model: null };
 })();
 if (typeof module !== 'undefined') module.exports = Scan;
