@@ -1,11 +1,13 @@
 // Newspaper Reader for Windows.
 // A window that shows the reader's own files (built into this program) with the
 // Microsoft Edge WebView2 engine that comes with Windows. The page itself cannot reach the internet.
-// This program does it only when asked: "Check for updates" (update.rs) and "Download" for a language (lang.rs).
+// This program does it only when asked: "Check for updates" (update.rs), "Download" for a language (lang.rs),
+// and "Summarise here" when an AI service on the internet was set up (ai.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
 mod files;
+mod keys;
 mod lang;
 mod net;
 mod update;
@@ -198,7 +200,11 @@ fn main() {
                 (_, "storage") => {
                     std::thread::spawn(move || answer.respond(json(files::storage())));
                 }
-                // an AI model on this computer
+                ("POST", "browse") => {
+                    let v: serde_json::Value = serde_json::from_slice(q.body()).unwrap_or_default();
+                    answer.respond(json(serde_json::json!({ "opened": net::browse(v["url"].as_str().unwrap_or("")) })));
+                }
+                // an AI model on this computer, or a service on the internet
                 ("POST", what) if what.starts_with("ai/") => {
                     let (what, local) = (what[3..].to_string(), local.clone());
                     let v = serde_json::from_slice(q.body()).unwrap_or_default();
@@ -207,6 +213,8 @@ fn main() {
                             "models" => local.models(&v),
                             "start" => local.start(&v),
                             "stop" => local.stop(),
+                            "key" => local.key(&v),
+                            "has-key" => local.has_key(&v),
                             _ => local.progress(),
                         }))
                     });

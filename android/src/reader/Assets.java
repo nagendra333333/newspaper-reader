@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Answers the page's requests from the files inside the app. The page can't reach the internet itself: only this class, Languages and Update can. */
+/** Answers the page's requests from the files inside the app. The page can't reach the internet itself: only Languages, Update and Ai can. */
 final class Assets {
     static final String HOST = "reader.localhost", HOME = "https://" + HOST + "/";
     private static final String RULES = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "

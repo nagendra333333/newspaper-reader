@@ -27,7 +27,12 @@ if [ -n "${ANDROID_KEY:-}" ]; then
   "$TOOLS/apksigner" verify --print-certs Newspaper-Reader.apk | grep -i 'SHA-256' | head -1; rm Newspaper-Reader-unsigned.apk
 fi
 if [ -n "${TEST:-}" ]; then      # the same program, open to the test on the emulator
-  pack build/test.apk app --debug-mode
+  # it also trusts the certificate of the pretend AI service that the test runs (tests/pretend-cloud.py)
+  [ -f ../tests/pretend.pem ] || ../tests/pretend-cloud.py --certificate
+  mkdir -p build/test-res/raw build/test-res/xml; cp ../tests/pretend.pem build/test-res/raw/pretend.pem
+  printf '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/><certificates src="@raw/pretend"/></trust-anchors></base-config></network-security-config>' > build/test-res/xml/network.xml
+  "$TOOLS/aapt2" compile --dir build/test-res -o build/test-res.zip
+  pack build/test.apk app --debug-mode --auto-add-overlay -R build/test-res.zip
   keytool -genkeypair -keystore build/test.p12 -storetype PKCS12 -storepass testtest -alias t -keyalg RSA -keysize 2048 -dname CN=test 2>/dev/null
   "$TOOLS/apksigner" sign --ks build/test.p12 --ks-type PKCS12 --ks-pass pass:testtest --out reader-test.apk build/test.apk; rm -f reader-test.apk.idsig
 fi

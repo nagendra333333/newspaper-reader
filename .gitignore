@@ -6,3 +6,5 @@ android/app/
 android/build/
 *.apk
 __pycache__/
+tests/pretend.pem
+tests/pretend.key

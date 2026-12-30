@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Newspaper Reader for Android. The version numbers are added by build.sh. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.nagendra333333.newspaperreader">
-    <uses-permission android:name="android.permission.INTERNET" />                       <!-- updates and extra languages, only when asked for -->
+    <uses-permission android:name="android.permission.INTERNET" />                       <!-- updates, extra languages and AI services, only when asked for -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />       <!-- the "Check for updates" button -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />             <!-- listening with the screen off -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -20,7 +20,8 @@
         android:resizeableActivity="true"
         android:supportsRtl="true"
         android:largeHeap="true"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network">
 
         <activity
             android:name="reader.MainActivity"

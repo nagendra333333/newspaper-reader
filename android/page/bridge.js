@@ -18,7 +18,8 @@
   const real = self.fetch.bind(self), json = o => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
   self.fetch = async (u, o = {}) => {
     if (u === 'files/save') return json(await ask(u, { name: decodeURIComponent(o.headers['x-name']), over: o.headers['x-over'] === '1', parcel: await parcel(o.body) }));
-    if (u === 'files/open' || u === 'storage' || /^update\//.test(u)) return json(await ask(u)); return real(u, o);
+    if (u === 'files/open' || u === 'storage' || /^update\//.test(u)) return json(await ask(u));
+    if (/^ai\//.test(u) || u === 'browse') return json(await ask(u, JSON.parse(o.body || '{}'))); return real(u, o);
   };
 
   /* ---------- copying ---------- */

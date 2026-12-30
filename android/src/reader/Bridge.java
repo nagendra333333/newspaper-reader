@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 final class Bridge {
     private final MainActivity app;
     private final Update update;
+    private final Ai ai;
     private boolean playing;
     private final ExecutorService work = Executors.newCachedThreadPool();
     private final Map<Integer, ByteArrayOutputStream> parcels = new HashMap<>();      // files on their way from the page, in pieces
@@ -31,6 +32,7 @@ final class Bridge {
     Bridge(MainActivity app) {
         this.app = app;
         update = new Update(app);
+        ai = new Ai(app.getApplicationContext());
     }
 
     /* ---------- small things that need no answer ---------- */
@@ -147,6 +149,22 @@ final class Bridge {
                 return SaveFiles.storage(app);
             case "voices":
                 return start(new Intent("com.android.settings.TTS_SETTINGS"));
+            case "ai/models":
+                return ai.models(q);
+            case "ai/start":
+                return ai.start(q);
+            case "ai/progress":
+                return ai.progress();
+            case "ai/stop":
+                return ai.stop();
+            case "ai/key":
+                return ai.key(q);
+            case "ai/has-key":
+                return ai.hasKey(q);
+            case "browse": {      // a link that was pressed opens in the phone's browser
+                Uri u = Uri.parse(q.optString("url"));
+                return "https".equals(u.getScheme()) && u.getHost() != null ? start(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) : fail("address");
+            }
             case "update/check":
                 return update.check();
             case "update/download":

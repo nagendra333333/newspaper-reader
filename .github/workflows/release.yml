@@ -48,6 +48,14 @@ jobs:
           path: windows-app/${{ env.SETUP }}
           if-no-files-found: error
           retention-days: 5
+      - name: Make a certificate for the pretend AI service, for the tests
+        run: python3 tests/pretend-cloud.py --certificate
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pretend
+          path: tests/pretend.*
+          if-no-files-found: error
+          retention-days: 5
 
   android:
     name: build for Android
@@ -65,6 +73,7 @@ jobs:
           TEST: 1
         run: |
           [ -n "$ANDROID_KEY" ] || { echo "The secret ANDROID_KEY is missing: see android/README.md"; exit 1; }
+          gh run download ${{ github.run_id }} -n pretend -D tests
           android/build.sh
       - uses: actions/upload-artifact@v7
         with:
@@ -84,7 +93,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Install it on an emulator and read a sample paper
         run: |
-          gh run download ${{ github.run_id }} -n android; pip install -q websocket-client
+          gh run download ${{ github.run_id }} -n android; gh run download ${{ github.run_id }} -n pretend -D tests; pip install -q websocket-client
           # the version before, if there is one: the new app must install over it
           gh release download --pattern "$APK" --output before.apk 2>/dev/null || echo "no Android release yet"
           tests/emulator.sh 36 python3 tests/android.py reader-test.apk "$APK" "$VERSION" before.apk
@@ -104,7 +113,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Get the installer
-        run: gh run download ${{ github.run_id }} -n setup
+        run: |
+          gh run download ${{ github.run_id }} -n setup
+          gh run download ${{ github.run_id }} -n pretend -D tests
       - name: Install it and read a sample paper
         run: tests/windows.ps1 -Setup $env:SETUP -Version $env:VERSION
 

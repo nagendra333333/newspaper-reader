@@ -23,7 +23,7 @@ The Android app has the same reader, laid out for a hand:
 - Dark mode, large system text, landscape and tablets are supported, and Back always closes the last thing you opened.
 - To spare the battery, a paper made of page photos is read only around the page you are on. Change this under **More**, **Read ahead**.
 
-Not on the phone: AI on this computer, and keyboard shortcuts. To bring your bookmarks, highlights and clippings from the computer, use **Export a backup** there and **Import a backup** on the phone.
+Not on the phone: a model running on your own computer, and keyboard shortcuts. AI services such as Groq and NVIDIA NIM work on both; enter your key once in each app. To bring your bookmarks, highlights and clippings from the computer, use **Export a backup** there and **Import a backup** on the phone.
 
 ## Features
 
@@ -46,7 +46,7 @@ Not on the phone: AI on this computer, and keyboard shortcuts. To bring your boo
 ### Working with a story
 - **Copy for AI Summary:** copies the story, or its photo, with a ready request to paste into any AI tool.
 - **AI requests:** Summary, 3-bullet brief, Fact-check claims, Explain jargon and Exam notes. Edit them or add your own in the app.
-- **AI on this computer** (optional): if you run a local model, for example with Ollama or LM Studio, **Summarise here** writes the summary inside the app. Only addresses on your own computer are accepted.
+- **AI models** (optional): **Summarise here** writes the summary inside the app, next to the story. See [Summaries inside the app](#summaries-inside-the-app).
 - **Highlight:** select text in a story, right-click it and pick a colour. Highlights stay with the story and are listed under **Saved**.
 - **Bookmarks.**
 - **Clippings** with your own tags and notes, also saved as Markdown, web page or picture files in `Documents\Newspaper Clippings`.
@@ -62,6 +62,27 @@ Not on the phone: AI on this computer, and keyboard shortcuts. To bring your boo
 - **Background reading:** the rest of the paper is read while you read. Pause it, or limit it to nearby pages on a slow computer.
 - **Storage and backup:** see how much space is used, clear the OCR cache, and export or import bookmarks, highlights, clippings, columns, AI requests and corrections.
 - **Check for updates** installs the newest version from here.
+
+### Summaries inside the app
+
+Open **Settings** (on a phone: **More**), then **AI models**, and choose where the model runs:
+
+| Choice | Key | Web search |
+|---|---|---|
+| Groq | [console.groq.com/keys](https://console.groq.com/keys) | With the GPT-OSS models |
+| NVIDIA NIM | [build.nvidia.com/settings](https://build.nvidia.com/settings) | No |
+| Google Gemini | [aistudio.google.com](https://aistudio.google.com/apikey) | No |
+| OpenRouter | [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) | With every model, at extra cost |
+| OpenAI | [platform.openai.com](https://platform.openai.com/api-keys) | No |
+| Another service | From that service | No |
+| This computer (Ollama, LM Studio), Windows only | None | No |
+
+1. Press **Get a key**, sign in to the service and make a key.
+2. Paste it into **API key** and press **Save key**. The app lists the models you can use and picks one; choose another if you like.
+3. Press **Test it**. From then on every story has **Summarise here**. It follows the AI request you have chosen, such as Summary or Exam notes.
+
+"Another service" is for anything that works like OpenAI's API; give its `https://` address.
+**Copy for AI Summary** works without any of this.
 
 ### Keyboard
 
@@ -82,7 +103,11 @@ Not on the phone: AI on this computer, and keyboard shortcuts. To bring your boo
 
 ## Privacy
 
-PDFs are never uploaded. The app uses the internet only when you press **Check for updates** or download a language.
+PDFs are never uploaded. The app uses the internet only when you press **Check for updates**, download a language, or use an AI service you set up.
+
+When you press **Summarise here** with an AI service, the text of that one story and your request go to the service you chose, under its own terms and prices. With a model on your own computer nothing leaves it.
+Your API key is encrypted by Windows or Android, is sent only to the address you saved it for, and is not part of a backup. The page that shows the newspaper can't read it back.
+
 Papers, search text, bookmarks and settings are kept in `%LOCALAPPDATA%\NewspaperReader` on Windows, and in the app's own space on Android.
 
 ## Changing the app
@@ -101,7 +126,7 @@ If a step fails, nothing is released and the installed apps stay as they are. Pr
 | `web/index.html` | The page and its design |
 | `web/app.js` | Opening papers, showing pages and stories, text settings, keys |
 | `web/edit.js` | The story-box editor and Link continuation |
-| `web/study.js` | AI requests, clippings, bookmarks, reading aloud |
+| `web/study.js` | AI requests, AI models, clippings, bookmarks, reading aloud |
 | `web/dictionary.js`, `web/words.js` | The dictionary: the meaning card, and finding a word |
 | `web/dict-*.txt` | The dictionaries themselves, made by `dictionary/build.py` |
 | `web/select.js` | The right-click menu for selected text: Meaning, Copy, Highlight |
@@ -109,11 +134,11 @@ If a step fails, nothing is released and the installed apps stay as they are. Pr
 | `web/base.js` | Small helpers and storage |
 | `web/core.js` | Finds the stories on a page |
 | `web/scan.js`, `web/ocr.js` | Read page photos and clean them up |
-| `windows-app/app/src/` | The Windows program (Rust): updates, clipping files, languages, local AI |
+| `windows-app/app/src/` | The Windows program (Rust): updates, clipping files, languages, AI models (`ai.rs`) and their keys (`keys.rs`) |
 | `windows-app/installer.nsi` | The installer |
-| `android/src/reader/` | The Android program (Java): the window, voices, lock-screen buttons, saving, sharing, updates |
+| `android/src/reader/` | The Android program (Java): the window, voices, lock-screen buttons, saving, sharing, updates, AI models (`Ai.java`) and their keys (`Keys.java`) |
 | `android/page/` | The phone's layout and its link to the program |
-| `tests/` | An invented newspaper, the Windows test and the Android test |
+| `tests/` | An invented newspaper, a pretend AI service, the Windows test and the Android test |
 | `.github/workflows/` | The build, test and release steps |
 
 The first two parts of the version number are in `windows-app/VERSION`; GitHub adds the third.
