@@ -85,6 +85,7 @@ body.drop #start,body.drop #desk{outline:4px dashed var(--ink);outline-offset:-1
     <button id="listBtn" data-p="list" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Stories</button>
     <button id="stripBtn" data-p="strip" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Pages</button>
     <button data-p="find" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20"/></svg>Search</button>
+    <button data-p="words" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8.5h6"/></svg>Dictionary</button>
     <button data-p="saved" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4.5L6 20z"/></svg>Saved</button>
     <button data-p="more-p" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5"/></svg>Settings</button>
   </nav>
@@ -98,6 +99,7 @@ body.drop #start,body.drop #desk{outline:4px dashed var(--ink);outline-offset:-1
     </section>
     <section id="strip" class="panel" aria-label="Pages" hidden><h2>Pages</h2><div id="tags" class="chips" role="group" aria-label="Show"></div><label class="tick" id="unreadB"><input type="checkbox"><span>Unread only</span></label><div id="thumbs"></div></section>
     <section id="find" class="panel" aria-label="Search" hidden><h2>Search your papers</h2><input type="search" id="q" placeholder="A name, topic or company" aria-label="Search your papers" autocomplete="off" spellcheck="false"><div class="chips"><select id="scope" aria-label="Where to search"><option value="all">All papers</option><option value="this">This paper</option></select></div><p id="hits" role="status"></p><div id="found"></div></section>
+    <section id="words" class="panel" aria-label="Dictionary" hidden></section>
     <section id="saved" class="panel" aria-label="Saved" hidden><h2>Saved</h2><div class="seg" id="savedTabs" role="group" aria-label="Show"><button data-t="marks">Bookmarks</button><button data-t="clips">Clippings</button><button data-t="follow">Columns</button></div><div id="savedList"></div></section>
     <section id="more-p" class="panel" aria-label="Settings" hidden></section>
     <button id="sideClose" class="quiet">Close panel</button>
@@ -124,7 +126,7 @@ body.drop #start,body.drop #desk{outline:4px dashed var(--ink);outline-offset:-1
   </section>
 
 <style>
-#rail{flex:none;width:78px;background:var(--bar);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow:auto}
+#rail{flex:none;width:86px;background:var(--bar);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow:auto}
 #rail button{border-color:transparent;background:none;height:62px;padding:0;font-size:14px;line-height:1.2;display:grid;justify-items:center;align-content:center;gap:4px}
 #rail button:hover{border-color:var(--line)}#rail button[aria-pressed=true]{background:var(--mark);border-color:var(--on)}
 #rail svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -167,7 +169,7 @@ mark{background:var(--mark);color:var(--on);border-radius:2px}
 #flowArt article{padding-bottom:1.6em;margin-bottom:1.8em;border-bottom:3px double var(--l)}#flowArt h2 button{all:unset;cursor:pointer}#flowArt h2 button:hover{text-decoration:underline;text-decoration-thickness:2px}#flowArt h2 button:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:4px}#flowArt article.now h2{box-shadow:-10px 0 0 var(--p),-15px 0 0 var(--mark)}
 #drag{position:absolute;border:3px solid #0b57d0;background:#0b57d022;pointer-events:none}
 #tip{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--desk);border-radius:8px;padding:10px 16px;max-width:min(92vw,560px);width:max-content;z-index:3}
-@media(max-width:900px){main{flex-direction:column}#rail{order:3;width:auto;flex-direction:row;border-right:0;border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-bottom));justify-content:space-around}#rail button{flex:1;height:52px;max-width:96px}#side{position:absolute;inset:0 0 61px;width:auto;z-index:4;border:0}#sideClose{display:block;margin:0 auto 20px}#desk{padding:8px}#thumbs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}header h1{flex:1 1 calc(100% - 180px);max-width:none}#open{order:1}#nav,#zoom,#tools{order:2}#tools{margin-left:auto;flex-wrap:wrap}}
+@media(max-width:900px){main{flex-direction:column}#rail{order:3;width:auto;flex-direction:row;border-right:0;border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-bottom));justify-content:space-around}#rail button{flex:1;height:52px;max-width:96px;font-size:13px}#side{position:absolute;inset:0 0 61px;width:auto;z-index:4;border:0}#sideClose{display:block;margin:0 auto 20px}#desk{padding:8px}#thumbs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}header h1{flex:1 1 calc(100% - 180px);max-width:none}#open{order:1}#nav,#zoom,#tools{order:2}#tools{margin-left:auto;flex-wrap:wrap}}
 @media(max-width:560px){.doc h1{display:none}.doc #tools{order:4;margin:0;width:100%}#tools .seg{flex:1}#tools .seg button{flex:1}#tools button{padding:0 9px}.doc #open{margin-left:auto}.doc #zoom{margin-left:auto}}
 </style>
   <div id="work">
@@ -195,6 +197,13 @@ dialog button[aria-pressed=true],dialog button.main,.paper button[aria-pressed=t
 #ai{border-radius:8px 0 0 8px}#ask{border-radius:0 8px 8px 0;margin-left:-9px;max-width:170px;border-color:var(--on)}
 #voice{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--l);background:var(--c)}#voice select{max-width:240px}#voice span{color:var(--s);font-size:15px}
 ::highlight(voice){background:#ffdf3d;color:#161816}
+.acts #hint{margin-left:auto;color:var(--s);font-size:15px;flex:none;padding:0 6px}
+::highlight(word){background:color-mix(in srgb,#0b57d0 26%,transparent)}
+#card{position:fixed;z-index:9;width:min(400px,94vw);max-height:min(62vh,560px);display:flex;flex-direction:column;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:12px;box-shadow:0 0 0 1px #0001,0 18px 50px #0006;overflow:hidden}
+#card form{display:flex;gap:8px;padding:10px 10px 8px 16px;align-items:center;border-bottom:1px solid var(--l)}#card input{flex:1;border:0;background:none;color:inherit;padding:0;min-height:40px;font:600 24px/1.2 "Source Serif 4",Georgia,"Noto Serif",serif;border-radius:4px}#card form button{min-height:40px}
+#card>div{overflow:auto;padding:12px 16px 16px;overscroll-behavior:contain}
+.def h3,.panel .def h3{display:flex;align-items:center;gap:6px;margin:14px 0 2px;font-size:15px;color:var(--s,var(--soft));font-weight:400}.def p,.panel .def p{margin:4px 0;font-size:17px;line-height:1.45;color:inherit}.def em{font-style:normal;color:var(--s,var(--soft));font-size:15px}.def .own{font-size:21px;line-height:1.5}.def .ex{color:var(--s,var(--soft));font-size:16px}.def ol{margin:0;padding-left:1.3em}.def li{margin:4px 0;font-size:17px;line-height:1.45}.panel .def .sub,.def .sub{font-weight:700}
+.def h3 button{min-height:32px}.def .say{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.def .say button{min-height:40px;display:inline-flex;gap:8px;align-items:center}.def svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.def .chip{min-height:36px;font-size:15px}
 .low{background:color-mix(in srgb,#e08600 24%,transparent);border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,#e08600 24%,transparent);cursor:help}.plainlow .low{background:none;box-shadow:none}
 #localOut{max-width:var(--w,34em);margin:0 auto 28px;border:1px solid var(--l);border-left:6px solid var(--mark);border-radius:8px;padding:14px 18px;background:var(--c);font-size:var(--fs,20px);line-height:var(--lh,1.6)}#localOut h3{margin:0 0 .4em;font:700 16px/1.4 "Atkinson Hyperlegible",Verdana,sans-serif}#localOut ul,#localOut ol{margin:0 0 .8em;padding-left:1.3em}#localOut p{margin:0 0 .7em}#localOut .row{display:flex;gap:8px;flex-wrap:wrap;font-size:16px}#localOut small{font:15px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;color:var(--s);display:block;margin-bottom:8px}
 dialog.box{width:min(620px,94vw);height:fit-content;max-height:92vh;margin:auto;padding:0}
@@ -233,7 +242,7 @@ dialog.box{width:min(620px,94vw);height:fit-content;max-height:92vh;margin:auto;
     <button id="ai" class="main" title="Copies this story with a ready request, to paste into ChatGPT, Claude, Gemini or another AI tool">Copy for AI Summary</button><select id="ask" aria-label="Which AI request to copy"></select><button id="close">Close</button>
   </div>
   <div class="acts" role="toolbar" aria-label="More for this story">
-    <button id="hear" aria-pressed="false">Listen</button><button id="mark" aria-pressed="false">Bookmark</button><button id="clip">Save clipping</button><button id="copy">Copy</button><button id="link">Link continuation</button><button id="cut" hidden>Unlink</button><button id="follow">Follow column</button><button id="local" hidden>Summarise here</button>
+    <button id="hear" aria-pressed="false">Listen</button><button id="mark" aria-pressed="false">Bookmark</button><button id="clip">Save clipping</button><button id="copy">Copy</button><button id="link">Link continuation</button><button id="cut" hidden>Unlink</button><button id="follow">Follow column</button><button id="local" hidden>Summarise here</button><span id="hint" hidden>Click any word for its meaning</span>
   </div>
   <div id="voice" hidden></div>
   <div id="adj" hidden>
@@ -256,6 +265,8 @@ dialog.box{width:min(620px,94vw);height:fit-content;max-height:92vh;margin:auto;
 <script src="app.js"></script>
 <script src="edit.js"></script>
 <script src="study.js"></script>
+<script src="words.js"></script>
+<script src="dictionary.js"></script>
 <script src="panels.js"></script>
 </body>
 </html>

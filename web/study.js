@@ -138,6 +138,13 @@
     if (n) speak(); else { playB.textContent = 'Play'; setTimeout(() => { if (say && !say.playing && listVoices()) speak(); }, 600); }
   };
   NR.voice = () => say;
+  /* ---------- one word, for the dictionary: the voice chosen for Listen, or the best one for the language ---------- */
+  const voicesFor = l => (V?.getVoices() || []).filter(v => v.lang.toLowerCase().startsWith(l)).sort((a, b) => { const o = v => (v.voiceURI === store.get('nr:voice:' + l, '') ? -5 : 0) + (/en-IN/i.test(v.lang) ? 0 : /en-GB/i.test(v.lang) ? 1 : 2) + (v.localService ? 0 : .5); return o(a) - o(b); });
+  NR.canSay = l => voicesFor(l).length > 0;
+  NR.sayWord = async (text, l = 'en', slow = false) => {      // false: this computer has no voice for it
+    if (!V) return false; for (let i = 0; i < 10 && !V.getVoices().length; i++) await pause(100); const v = voicesFor(l)[0]; if (!v) return false; if (say?.playing) halt(); V.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = slow ? .55 : .9; NR.said = u; V.speak(u); return true;
+  };
 
   /* ---------- keep the popup's buttons right ---------- */
   NR.on('story', q => { quit(); running++; $('localOut').hidden = true; markButton(); $('clip').textContent = 'Save clipping'; $('hear').disabled = !!q.c?.rows; });
