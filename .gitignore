@@ -1,0 +1,4 @@
+windows-app/app/target/
+windows-app/app/web/
+windows-app/build/
+*.exe

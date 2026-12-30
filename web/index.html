@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Newspaper reader</title>
+<meta name="claude:search" content="A reader for newspaper PDFs. Open any e-paper PDF, tap a story or drag over an area, and it opens in a popup as plain text with adjustable size, spacing, width, font and background, or as a photo of the printed story. A Copy for AI Summary button copies the story with a ready request for an AI tool. It joins stories that continue on another page and reads the words in PDFs saved as page photos. Also known as an e-paper reader, reading mode or text view for PDFs.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#d5d8d2,#1d1f1e);--bar:light-dark(#fff,#2a2d2b);--ink:light-dark(#161816,#eef0ec);--soft:light-dark(#565b55,#aab0a8);--line:light-dark(#c3c7c0,#434844);--mark:#ffdf3d;--on:#161816;--focus:light-dark(#0b57d0,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button,select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bar);padding:0 14px;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--mark);color:var(--on);border-color:var(--on)}
+button.main{background:var(--mark);color:var(--on);border-color:var(--on);font-weight:700}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bar);border-bottom:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+header h1{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0 auto 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(38ch,60vw)}
+.set{display:flex;gap:6px;align-items:center}
+.sq{width:44px;padding:0;font-size:20px;line-height:1}
+</style>
+<header>
+  <h1 id="name">Newspaper reader</h1>
+  <div class="set" id="nav" hidden>
+    <button class="sq" id="prev" aria-label="Previous page">‹</button>
+    <select id="page" aria-label="Page"></select>
+    <button class="sq" id="next" aria-label="Next page">›</button>
+  </div>
+  <div class="set" id="zoom" hidden>
+    <button class="sq" id="out" aria-label="Make the page smaller">−</button>
+    <button class="sq" id="in" aria-label="Make the page bigger">+</button>
+  </div>
+  <div class="set" id="tools" hidden>
+    <button id="pick" aria-pressed="false">Select area</button>
+    <button id="listBtn" aria-pressed="false">Stories</button>
+  </div>
+  <button id="open" hidden>Open PDF</button>
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+</header>
+
+<style>
+main{flex:1;display:flex;min-height:0;position:relative}
+#start{flex:1;overflow:auto;display:grid;align-content:center;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);padding:clamp(20px,4vw,56px) max(5vw,16px);align-items:center}
+#start h2{font:600 clamp(32px,4.4vw,50px)/1.06 "Source Serif 4",Georgia,serif;margin:0 0 16px;text-wrap:balance}
+#start p{margin:0 0 20px;max-width:44ch;font-size:17px}
+#start .main{min-height:54px;padding:0 26px;font-size:18px}
+#start small{display:block;margin-top:14px;font-size:14px;color:var(--soft);max-width:44ch}
+#again{margin-top:10px;display:block;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pic{position:relative;aspect-ratio:1/.92;max-width:600px;width:100%;justify-self:center}
+.sheet{position:absolute;inset:0 24% 6% 0;background:#fff;box-shadow:0 2px 0 #b3b7af,0 18px 40px #0003;padding:5% 5%;display:grid;grid-template-columns:repeat(4,1fr);gap:3.2% 4%;align-content:start;transform:rotate(-2deg);overflow:hidden}
+.sheet i{display:block;background:repeating-linear-gradient(#8f948c 0 2px,transparent 2px 6px)}
+.sheet b{display:block;background:#1a1c1a;height:12px}
+.sheet .hot{grid-column:1/4;background:var(--mark);margin:-2.5%;padding:2.5%;display:grid;grid-template-columns:repeat(3,1fr);gap:10px 5%}
+.sheet .hot b{grid-column:1/-1;height:16px;width:86%}.sheet .hot i{height:92px}
+.pop{position:absolute;right:0;bottom:0;width:56%;background:#fff;color:#161816;border-radius:12px;box-shadow:0 0 0 1px #0002,0 24px 50px #0005;padding:18px 20px 20px}
+.pop s{display:flex;gap:6px;text-decoration:none;margin-bottom:10px}.pop s u{text-decoration:none;border:1px solid #c3c7c0;border-radius:6px;padding:2px 9px;font-size:14px}.pop s u:nth-child(2){background:var(--mark);font-size:16px;font-weight:700;padding:0 9px}
+.pop strong{font:600 clamp(17px,2vw,24px)/1.15 "Source Serif 4",Georgia,serif;display:block;margin-bottom:8px}
+.pop span{font:400 clamp(14px,1.5vw,18px)/1.5 "Source Serif 4",Georgia,serif;display:block}
+body.drop #start,body.drop #desk{outline:4px dashed var(--ink);outline-offset:-14px}
+@media(max-width:820px){#start{grid-template-columns:minmax(0,1fr);align-content:start}.pic{max-width:440px}}
+</style>
+<main>
+  <section id="start">
+    <div>
+      <h2>Tap a story, read it in large, clear text</h2>
+      <p>Open any newspaper PDF. Tap a story on the page and it opens in a popup: as text, at the size and spacing you choose, or as a photo of the printed story.</p>
+      <button class="main" id="open2">Choose a PDF</button>
+      <button id="again" hidden></button>
+      <small id="msg" role="status">You can also drop the file here. The PDF stays on this device; it isn’t uploaded.</small>
+    </div>
+    <div class="pic" aria-hidden="true">
+      <div class="sheet">
+        <b style="grid-column:1/-1;height:26px;width:52%"></b>
+        <div class="hot"><b></b><i></i><i></i><i></i></div>
+        <i style="height:138px"></i>
+        <b style="grid-column:1/3"></b><b style="grid-column:3/5"></b>
+        <i style="height:120px"></i><i style="height:120px"></i><i style="height:120px"></i><i style="height:120px"></i>
+      </div>
+      <div class="pop"><s><u>A−</u><u>A+</u></s><strong>The story you tapped</strong><span>Only the words, in one column, with no small print to squint at.</span></div>
+    </div>
+  </section>
+
+<style>
+#list{width:310px;flex:none;background:var(--bar);border-right:1px solid var(--line);overflow:auto;padding:14px 12px 24px}
+#list h2{font-size:16px;margin:0 6px 8px}
+#list ol{list-style:none;margin:0;padding:0}
+#list li button{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:none;padding:10px 8px;line-height:1.3;height:auto}
+#list li button:hover,#list li button.hot{background:var(--mark);color:var(--on)}
+#list li span{display:block;font-size:14px;color:var(--soft);margin-top:3px}
+#list li button:hover span,#list li button.hot span{color:var(--on)}
+#list li.big button{font:600 18px/1.25 "Source Serif 4",Georgia,serif}#list li span{font-family:"Atkinson Hyperlegible",Verdana,sans-serif;font-weight:400}
+#list p{margin:12px 8px 0;font-size:14px;color:var(--soft)}
+#desk{flex:1;overflow:auto;scrollbar-gutter:stable;padding:16px;position:relative}
+#sheet{position:relative;margin:0 auto;background:#fff;box-shadow:0 1px 0 #0003,0 10px 30px #0003}
+#sheet canvas{display:block;width:100%;height:100%}
+#sheet svg{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply;cursor:pointer}
+#sheet svg rect{fill:var(--mark);opacity:0}
+#sheet svg rect.t{opacity:.42}#sheet svg g.read rect.t{opacity:0}#sheet svg g.hot rect{opacity:.75}
+#sheet.pick svg{cursor:crosshair;touch-action:none}
+#drag{position:absolute;border:3px solid #0b57d0;background:#0b57d022;pointer-events:none}
+#tip{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--desk);border-radius:8px;padding:10px 16px;max-width:min(92vw,560px);width:max-content;z-index:3}
+@media(max-width:900px){#list{position:absolute;inset:0;width:auto;z-index:2;border:0}#desk{padding:8px}header h1{flex:1 1 calc(100% - 180px);max-width:none}#open{order:1}#nav,#zoom,#tools{order:2}#tools{margin-left:auto}}
+@media(max-width:560px){.doc h1{display:none}.doc #tools{order:0;margin:0}.doc #open{margin-left:auto}.doc #zoom{margin-left:auto}}
+</style>
+  <nav id="list" aria-label="Stories on this page" hidden><h2 id="lh">Stories on this page</h2><ol id="ol"></ol><p id="prog" role="status"></p></nav>
+  <div id="desk" hidden tabindex="-1"><div id="sheet"><canvas id="cv"></canvas><svg id="ov" aria-hidden="true"></svg><div id="drag" hidden></div></div></div>
+  <div id="tip" role="status" hidden></div>
+</main>
+
+<style>
+dialog{border:0;padding:0;width:min(1000px,94vw);height:min(94vh,1100px);max-width:none;max-height:none;border-radius:14px;background:var(--p);color:var(--t);box-shadow:0 30px 90px #0008;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#000a}
+dialog,dialog[data-bg=white]{--p:#fff;--t:#161816;--l:#cdd0ca;--s:#5a5f58;--c:#fff;color-scheme:light}
+dialog[data-bg=sepia]{--p:#f4e7cb;--t:#2f2618;--l:#d3c09a;--s:#6a5a3e;--c:#fbf2de}
+dialog[data-bg=night]{--p:#151716;--t:#d9ddd6;--l:#3d423e;--s:#9ba298;--c:#232625;color-scheme:dark}
+dialog button,dialog select{background:var(--c);color:var(--t);border-color:var(--l)}
+dialog button[aria-pressed=true],dialog button.main{background:var(--mark);color:var(--on)}dialog button.main{border-color:var(--on)}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--l)}
+.mode{display:flex;margin:0 auto}.mode button{border-radius:0;min-width:74px}.mode button:first-child{border-radius:8px 0 0 8px;border-right:0}.mode button:last-child{border-radius:0 8px 8px 0}
+#shot{flex:1;overflow:auto;scrollbar-gutter:stable;padding:20px;overscroll-behavior:contain;background:color-mix(in srgb,var(--t) 9%,var(--p));cursor:grab}#shot.pan{cursor:grabbing}
+#shot figure{margin:0 auto 20px;width:max-content;min-width:min-content}#shot img{display:block;background:#fff;box-shadow:0 1px 0 #0003,0 8px 26px #0003;max-width:none}#shot figcaption{font-size:15px;color:var(--s);padding:0 0 6px}#shot p{max-width:40ch;margin:12vh auto;text-align:center;font-size:17px}
+#less{font-size:16px;font-weight:700}#more{font-size:22px;font-weight:700}#less,#more{width:56px;padding:0}
+#size{min-width:3ch;text-align:center}
+#adj{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px;padding:14px 18px 18px;border-bottom:1px solid var(--l);background:var(--c)}
+#adj fieldset{border:0;margin:0;padding:0}#adj legend,#adj label{font-size:15px;color:var(--s);padding:0;margin-bottom:6px;display:block}
+#adj .row{display:flex;gap:6px;flex-wrap:wrap}#adj .row button{flex:1 1 auto;padding:0 8px}#reset{align-self:end}
+#adj input[type=range]{width:100%;height:32px;accent-color:#b08e00;margin:6px 0}
+#read{flex:1;overflow:auto;padding:clamp(20px,4vw,44px) clamp(18px,5vw,56px) 80px;overscroll-behavior:contain}
+#read article{margin:0 auto;max-width:var(--w,34em);font-size:var(--fs,20px);line-height:var(--lh,1.6);font-weight:var(--fw,400);font-family:var(--ff);overflow-wrap:break-word}
+#read h2{font-size:1.65em;line-height:1.15;margin:0 0 .45em;font-weight:700;text-wrap:balance}
+#read .deck{font-size:1.08em;line-height:1.4;margin:0 0 .8em}
+#read .meta{font:15px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;color:var(--s);margin:0 0 1.6em;padding-bottom:1em;border-bottom:1px solid var(--l)}
+#read .photo{font:15px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;margin:-.6em 0 1.6em;padding:.6em .9em;border-radius:8px;background:color-mix(in srgb,var(--mark) 26%,var(--p))}
+#read h3{font-size:1.08em;line-height:1.35;margin:1.5em 0 .4em}
+#read p{margin:0 0 .95em}
+#read details{margin-top:2em;border-top:1px solid var(--l);padding-top:.8em;font-size:.86em}#read summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+#read .rows{overflow-x:auto}#read .rows table{border-collapse:collapse;font-size:.8em}#read .rows td{border-bottom:1px solid var(--l);padding:.25em .8em .25em 0;white-space:nowrap}
+#foot{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:8px 14px;border-top:1px solid var(--l)}#foot span{color:var(--s);font-size:15px;text-align:center}
+#adjBtn i{font-style:normal}
+@media(max-width:480px){#adjBtn i{display:none}#copy[hidden]+#close{margin-left:auto}.mode{order:8;width:100%}#ai{order:9;width:100%}.mode button{flex:1}.top #copy{margin-left:auto}}
+@media(max-width:700px){dialog{width:100vw;height:100dvh;border-radius:0;margin:0}.top{padding:8px 10px;gap:6px}.top button{padding:0 11px}#less,#more{width:50px;padding:0!important}#adj{max-height:46vh;overflow:auto}}
+</style>
+<dialog id="dlg" aria-labelledby="dt">
+  <div class="top">
+    <button id="less" aria-label="Smaller text">A−</button><span id="size" aria-live="polite">20</span><button id="more" aria-label="Bigger text">A+</button>
+    <button id="adjBtn" aria-expanded="false" aria-controls="adj" aria-pressed="false">Adjust<i> text</i></button>
+    <div class="mode" role="group" aria-label="Show this story as"><button id="asText" aria-pressed="true">Text</button><button id="asPhoto" aria-pressed="false">Photo</button></div>
+    <button id="ai" class="main" title="Copies this story with a ready request, to paste into ChatGPT, Claude, Gemini or another AI tool">Copy for AI Summary</button><button id="copy">Copy</button><button id="close">Close</button>
+  </div>
+  <div id="adj" hidden>
+    <div><label for="fs">Text size</label><input type="range" id="fs" min="14" max="44" step="1"></div>
+    <div><label for="lh2">Line spacing</label><input type="range" id="lh2" min="1.2" max="2.4" step="0.1"></div>
+    <fieldset><legend>Column width</legend><div class="row" data-k="w"><button data-v="26em">Narrow</button><button data-v="34em">Medium</button><button data-v="100%">Full</button></div></fieldset>
+    <fieldset><legend>Font</legend><div class="row" data-k="ff"><button data-v="serif">Book</button><button data-v="sans">Clear</button><button data-v="system">Plain</button></div></fieldset>
+    <fieldset><legend>Background</legend><div class="row" data-k="bg"><button data-v="white">White</button><button data-v="sepia">Sepia</button><button data-v="night">Dark</button></div></fieldset>
+    <fieldset><legend>Thickness</legend><div class="row" data-k="fw"><button data-v="400">Normal</button><button data-v="600">Bolder</button></div></fieldset>
+    <button id="reset">Reset text settings</button>
+  </div>
+  <div id="shot" tabindex="0" hidden></div>
+  <div id="read" tabindex="0"><article id="art"></article></div>
+  <div id="foot"><button id="ps">‹ Previous story</button><span id="pos"></span><button id="ns">Next story ›</button></div>
+</dialog>
+
+<script src="pdf.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

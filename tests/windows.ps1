@@ -1,0 +1,61 @@
+# Used by the GitHub workflow on a Windows computer.
+#   -Setup file -Version x.y.z   installs that file and lets the app read tests/sample.pdf by itself
+#   -UpdateTo x.y.z              installs the release before x.y.z and lets the app update itself
+param([string]$Setup, [string]$Version, [string]$UpdateTo)
+$ErrorActionPreference = 'Stop'
+$app = "$env:LOCALAPPDATA\Programs\Newspaper Reader\Newspaper Reader.exe"
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NewspaperReader'
+$result = Join-Path ([IO.Path]::GetTempPath()) 'newspaper-reader-test.txt'
+Remove-Item $result -ErrorAction SilentlyContinue
+function Installed { (Get-ItemProperty $key -ErrorAction SilentlyContinue).DisplayVersion }
+
+$wv = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$pv = (Get-ItemProperty $wv -ErrorAction SilentlyContinue).pv
+if (-not $pv) {
+  'WebView2 is not on this computer, getting it from Microsoft'
+  Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile webview2.exe
+  Start-Process .\webview2.exe -ArgumentList '/silent', '/install' -Wait
+  $pv = (Get-ItemProperty $wv -ErrorAction SilentlyContinue).pv
+}
+"WebView2 $pv on $((Get-CimInstance Win32_OperatingSystem).Caption)"
+
+if ($UpdateTo) {
+  $before = gh release list --exclude-drafts --limit 10 --json tagName --jq '.[].tagName' | Where-Object { $_ -ne "v$UpdateTo" } | Select-Object -First 1
+  if (-not $before) { 'This is the first release, so there is nothing to update from.'; exit 0 }
+  gh release download $before -p 'Newspaper-Reader-Setup.exe'
+  $Setup = 'Newspaper-Reader-Setup.exe'
+}
+Start-Process ".\$Setup" -ArgumentList '/S' -Wait
+"Installed version $(Installed)"
+if (-not (Test-Path $app)) { throw 'The app is not where it should be.' }
+
+if ($UpdateTo) {
+  Start-Process $app -ArgumentList '--self-test-update'
+  $end = (Get-Date).AddMinutes(4)
+  while ((Installed) -ne $UpdateTo) {
+    if (Test-Path $result) { throw "The app did not update: $(Get-Content $result -Raw)" }
+    if ((Get-Date) -gt $end) { throw "Still on version $(Installed) after 4 minutes." }
+    Start-Sleep 1
+  }
+  Start-Sleep 5
+  $again = Get-CimInstance Win32_Process -Filter "Name='Newspaper Reader.exe'" | Select-Object -First 1
+  if (-not $again) { throw 'It updated, but did not open again.' }
+  $real = (Get-Item $app).VersionInfo.ProductVersion
+  if ($real -ne $UpdateTo) { throw "The program still says $real." }
+  "Updated by itself to $UpdateTo and opened again: $($again.CommandLine)"
+  Stop-Process -Name 'Newspaper Reader' -Force
+  exit 0
+}
+
+if ((Installed) -ne $Version) { throw "Expected version $Version." }
+$sample = (Resolve-Path (Join-Path $PSScriptRoot 'sample.pdf')).Path
+$run = Start-Process $app -ArgumentList '--self-test', "`"$sample`"" -PassThru
+if (-not $run.WaitForExit(420000)) { $run.Kill(); throw 'The app did not finish its test in 7 minutes.' }
+$said = if (Test-Path $result) { Get-Content $result -Raw } else { 'nothing' }
+"The app says: $said"
+if (-not $said.StartsWith("ok $Version")) { throw 'The test failed.' }
+Start-Process "$(Split-Path $app)\Uninstall.exe" -ArgumentList '/S' -Wait
+Start-Sleep 4
+if (Test-Path $app) { throw 'Uninstalling left the app behind.' }
+'Uninstalled cleanly.'
+exit 0

@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.nsi text eol=lf
+*.pdf binary
+*.woff2 binary
+*.ico binary
+*.bmp binary
+*.png binary
+web/eng.js -diff
+web/tesseract-*.js -diff
+web/pdf*.js -diff

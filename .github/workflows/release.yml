@@ -1,0 +1,99 @@
+# Every push to main that changes the app: build the installer, try it on a real Windows computer,
+# and only if that works, release it. The app's "Check for updates" button then finds it.
+name: Build, test and release
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'windows-app/**', 'tests/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: release
+
+env:
+  SETUP: Newspaper-Reader-Setup.exe
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Choose the version number
+        id: version
+        run: echo "version=$(cat windows-app/VERSION).${{ github.run_number }}" | tee -a "$GITHUB_OUTPUT"
+      - name: Get the build tools
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu
+          rustup default stable
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends gcc-mingw-w64-x86-64 nsis
+      - name: Build the installer
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          UPDATE_REPO: ${{ github.repository }}
+        run: windows-app/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: windows-app/${{ env.SETUP }}
+          if-no-files-found: error
+          retention-days: 5
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Get the installer
+        run: gh run download ${{ github.run_id }} -n setup
+      - name: Install it and read a sample paper
+        run: tests/windows.ps1 -Setup $env:SETUP -Version $env:VERSION
+
+  release:
+    needs: [build, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Release it
+        run: |
+          gh run download ${{ github.run_id }} -n setup
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          git log --no-merges --format='- %s' ${last:+$last..}HEAD | head -12 > notes.md
+          python3 - <<'PY'
+          import hashlib, json, os
+          name = os.environ['SETUP']; data = open(name, 'rb').read()
+          json.dump({'version': os.environ['VERSION'], 'file': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'notes': open('notes.md').read().strip()}, open('latest.json', 'w'), indent=1)
+          PY
+          gh release create "v$VERSION" "$SETUP" latest.json --target "$GITHUB_SHA" --title "Newspaper Reader $VERSION" --notes-file notes.md --latest
+
+  try-update:
+    name: Update from the version before
+    needs: [build, release]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the version before and press its update button
+        run: tests/windows.ps1 -UpdateTo $env:VERSION
