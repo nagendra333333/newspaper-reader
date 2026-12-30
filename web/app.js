@@ -446,19 +446,20 @@
   // the Windows app hands over a PDF chosen with "Open with"
   if (self.APP_FILE) fetch('open-file').then(async r => { if (r.ok) openFile(decodeURIComponent(r.headers.get('x-name')), await r.arrayBuffer(), true); }).catch(e => console.error(e));
 
-  const KEYS = NR.keys = [['J or K', 'Next or previous story'], ['← or →', 'Previous or next story in the popup, previous or next page outside it'], ['Enter', 'Open the marked story'], ['Space', 'Scroll down, Shift and Space to scroll up'], ['P', 'Photo or Text in the popup, Page or Reader outside it'], ['B', 'Bookmark the story'], ['C', 'Copy for AI'], ['L', 'Listen, or stop listening'], ['+ or −', 'Bigger or smaller text, or page'], ['/', 'Search your papers'], ['?', 'This list'], ['Esc', 'Close or cancel']];
+  const KEYS = NR.keys = [['J or K', 'Next or previous story'], ['← or →', 'Previous or next story in the popup, previous or next page outside it'], ['Enter', 'Open the marked story'], ['Space', 'Scroll down, Shift and Space to scroll up'], ['P', 'Photo or Text in the popup, Page or Reader outside it'], ['B', 'Bookmark the story'], ['C', 'Copy for AI'], ['L', 'Listen, or stop listening'], ['+ or −', 'Bigger or smaller text, or page'], ['D', 'Dictionary'], ['/', 'Search your papers'], ['?', 'This list'], ['Esc', 'Close or cancel']];
   // the story the keys act on: the open one, or the marked one on the page
   const target = () => $('dlg').open ? showing?.s : pages[cur - 1]?.list[hotAt];
   async function move(d) {                             // J and K on the page: mark the next story without opening it
     const L = pages[cur - 1]?.list || [], ok = i => !(unread() && isRead(L[i])); let i = hotAt < 0 ? (d > 0 ? 0 : L.length - 1) : hotAt + d; while (L[i] && !ok(i)) i += d;
     if (!L[i]) { const p = cur + d; if (p < 1 || p > doc.numPages) return; const R = await go(p); if (cur !== p) return; if (R?.list.length) { hotAt = -1; move(d); } return; }
     hot(i); $('tip').hidden = true; $('ol').children[i]?.scrollIntoView({ block: 'nearest' });
-    if (view === 'flow') $('flowArt').children[i]?.scrollIntoView({ block: 'start' }); else { const b = L[i].box, D = $('desk'), k = $('sheet').clientHeight / pages[cur - 1].P.H, y = b.y0 * k + $('sheet').offsetTop; if (y < D.scrollTop + 20 || y > D.scrollTop + D.clientHeight - 160) D.scrollTo({ top: y - 60 }); }
+    if (view === 'flow') $('flowArt').children[i]?.scrollIntoView({ block: 'start' }); else { const b = L[i].box || Core.boxOf(L[i]), D = $('desk'), k = $('sheet').clientHeight / pages[cur - 1].P.H, y = b.y0 * k + $('sheet').offsetTop; if (y < D.scrollTop + 20 || y > D.scrollTop + D.clientHeight - 160) D.scrollTo({ top: y - 60 }); }
   }
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT|TEXTAREA/.test(e.target.tagName) || e.defaultPrevented) return;
     const other = [...document.querySelectorAll('dialog[open]')].some(d => d !== $('dlg')); if (other) return; const pop = $('dlg').open, k = e.key.length === 1 ? e.key.toLowerCase() : e.key, onButton = e.target.closest?.('button,summary,a'), done = () => e.preventDefault();
     if (k === '?') { done(); return NR.showKeys?.(); } if (k === '/' && !pop) { done(); panel('find'); return $('q').focus(); }
+    if (k === 'd') { done(); return NR.dictionary?.(); }
     if (!doc && !pop) return;
     if (NR.keyed?.(k, e)) return done();                // edit.js: keys while stories are being edited
     if (k === 'j' || k === 'k') { done(); const d = k === 'j' ? 1 : -1; return pop ? showing?.s && step(d) : move(d); }
