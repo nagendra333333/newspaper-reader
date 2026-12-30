@@ -100,7 +100,7 @@ body.drop #start,body.drop #desk{outline:4px dashed var(--ink);outline-offset:-1
     <section id="strip" class="panel" aria-label="Pages" hidden><h2>Pages</h2><div id="tags" class="chips" role="group" aria-label="Show"></div><label class="tick" id="unreadB"><input type="checkbox"><span>Unread only</span></label><div id="thumbs"></div></section>
     <section id="find" class="panel" aria-label="Search" hidden><h2>Search your papers</h2><input type="search" id="q" placeholder="A name, topic or company" aria-label="Search your papers" autocomplete="off" spellcheck="false"><div class="chips"><select id="scope" aria-label="Where to search"><option value="all">All papers</option><option value="this">This paper</option></select></div><p id="hits" role="status"></p><div id="found"></div></section>
     <section id="words" class="panel" aria-label="Dictionary" hidden></section>
-    <section id="saved" class="panel" aria-label="Saved" hidden><h2>Saved</h2><div class="seg" id="savedTabs" role="group" aria-label="Show"><button data-t="marks">Bookmarks</button><button data-t="clips">Clippings</button><button data-t="follow">Columns</button></div><div id="savedList"></div></section>
+    <section id="saved" class="panel" aria-label="Saved" hidden><h2>Saved</h2><div class="chips" id="savedTabs" role="group" aria-label="Show"><button data-t="marks">Bookmarks</button><button data-t="lights">Highlights</button><button data-t="clips">Clippings</button><button data-t="follow">Columns</button></div><div id="savedList"></div></section>
     <section id="more-p" class="panel" aria-label="Settings" hidden></section>
     <button id="sideClose" class="quiet">Close panel</button>
   </aside>
@@ -138,7 +138,7 @@ body.drop #start,body.drop #desk{outline:4px dashed var(--ink);outline-offset:-1
 #work{flex:1;display:flex;flex-direction:column;position:relative;min-height:0}#desk,#side,#rail{min-height:0}#start:not([hidden])~#work{display:none}
 #bar{background:var(--ink);color:var(--desk);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;z-index:2}#bar span{flex:1 0 100%;min-height:1.5em;font-size:16px}#bar button{min-height:38px;padding:0 12px;font-size:15px;background:transparent;color:inherit;border-color:color-mix(in srgb,var(--desk) 45%,transparent)}#bar button:hover:not(:disabled){border-color:var(--desk)}#bar button.main,#bar button[aria-pressed=true]{background:var(--mark);color:var(--on)}
 .card{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px}.card>button.open{all:unset;cursor:pointer;font-weight:700;line-height:1.3}.card>button.open:hover{text-decoration:underline}.card>button.open:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
-.card small,.card .sub{font-size:14px;color:var(--soft);line-height:1.4}.card .acts2{display:flex;gap:2px;flex-wrap:wrap;margin-left:-6px}.card .acts2 button{min-height:34px;font-size:14px}
+.card .quote{border-left:6px solid;padding:1px 0 1px 9px;font-size:15px;line-height:1.4;margin:2px 0}.card small,.card .sub{font-size:14px;color:var(--soft);line-height:1.4}.card .acts2{display:flex;gap:2px;flex-wrap:wrap;margin-left:-6px}.card .acts2 button{min-height:34px;font-size:14px}
 mark{background:var(--mark);color:var(--on);border-radius:2px}
 #thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 #thumbs button{height:auto;padding:6px;display:grid;gap:5px;text-align:left;line-height:1.25;font-size:14px;align-content:start}
@@ -196,10 +196,10 @@ dialog button[aria-pressed=true],dialog button.main,.paper button[aria-pressed=t
 .acts{display:flex;gap:4px;align-items:center;padding:4px 14px;border-bottom:1px solid var(--l);overflow-x:auto;scrollbar-width:thin}.acts button{min-height:38px;flex:none;font-size:15px;padding:0 11px;border-color:transparent}.acts button:not([aria-pressed=true]){background:none}.acts button:hover:not(:disabled){border-color:var(--l)}
 #ai{border-radius:8px 0 0 8px}#ask{border-radius:0 8px 8px 0;margin-left:-9px;max-width:170px;border-color:var(--on)}
 #voice{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--l);background:var(--c)}#voice select{max-width:240px}#voice span{color:var(--s);font-size:15px}
-::highlight(voice){background:#ffdf3d;color:#161816}
+::highlight(voice){background:#ffdf3d;color:#161816;text-decoration:underline 2px}
 .acts #hint{margin-left:auto;color:var(--s);font-size:15px;flex:none;padding:0 6px}
 ::highlight(word){background:color-mix(in srgb,#0b57d0 26%,transparent)}
-#menu{position:fixed;z-index:10;min-width:190px;display:grid;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:10px;padding:6px;box-shadow:0 12px 36px #0005}#menu button{border-color:transparent;background:none;text-align:left;min-height:42px;height:auto;border-radius:6px}#menu button:hover:not(:disabled),#menu button:focus{background:var(--mark);color:var(--on);outline:0}#menu small{display:block;font-size:14px;padding-bottom:6px}
+#menu{position:fixed;z-index:10;min-width:190px;display:grid;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:10px;padding:6px;box-shadow:0 12px 36px #0005}#menu button{border-color:transparent;background:none;text-align:left;min-height:42px;height:auto;border-radius:6px}#menu button:hover:not(:disabled),#menu button:focus{background:var(--mark);color:var(--on);outline:0}#menu small{display:block;font-size:14px;padding-bottom:6px}#menu .label{font-size:15px;color:var(--s);padding:8px 14px 4px;border-top:1px solid var(--l);margin-top:4px}#menu .colours{display:flex;gap:7px;padding:4px 14px 10px}#menu .colours button,#menu .colours input{width:34px;height:34px;min-height:0;padding:0;border:1px solid #0004;border-radius:50%;cursor:pointer}#menu .colours button:hover,#menu .colours button:focus,#menu .colours input:hover,#menu .colours input:focus{outline:3px solid var(--focus);outline-offset:1px}#menu .colours button[aria-pressed=true]{box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--t)}#menu .colours input{background:conic-gradient(#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#c77dff,#ff6b6b);appearance:none}#menu .colours input::-webkit-color-swatch-wrapper{padding:9px}#menu .colours input::-webkit-color-swatch{border:1px solid #fff;border-radius:50%}
 #card{position:fixed;z-index:9;width:min(400px,94vw);max-height:min(62vh,560px);display:flex;flex-direction:column;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:12px;box-shadow:0 0 0 1px #0001,0 18px 50px #0006;overflow:hidden}
 #card form{display:flex;gap:8px;padding:10px 10px 8px 16px;align-items:center;border-bottom:1px solid var(--l)}#card input{flex:1;border:0;background:none;color:inherit;padding:0;min-height:40px;font:600 24px/1.2 "Source Serif 4",Georgia,"Noto Serif",serif;border-radius:4px}#card form button{min-height:40px}
 #card>div{overflow:auto;padding:12px 16px 16px;overscroll-behavior:contain}
@@ -243,7 +243,7 @@ dialog.box{width:min(620px,94vw);height:fit-content;max-height:92vh;margin:auto;
     <button id="ai" class="main" title="Copies this story with a ready request, to paste into ChatGPT, Claude, Gemini or another AI tool">Copy for AI Summary</button><select id="ask" aria-label="Which AI request to copy"></select><button id="close">Close</button>
   </div>
   <div class="acts" role="toolbar" aria-label="More for this story">
-    <button id="hear" aria-pressed="false">Listen</button><button id="mark" aria-pressed="false">Bookmark</button><button id="clip">Save clipping</button><button id="copy">Copy</button><button id="link">Link continuation</button><button id="cut" hidden>Unlink</button><button id="follow">Follow column</button><button id="local" hidden>Summarise here</button><span id="hint" hidden>For a meaning: select a word, then right-click</span>
+    <button id="hear" aria-pressed="false">Listen</button><button id="mark" aria-pressed="false">Bookmark</button><button id="clip">Save clipping</button><button id="copy">Copy</button><button id="link">Link continuation</button><button id="cut" hidden>Unlink</button><button id="follow">Follow column</button><button id="local" hidden>Summarise here</button><span id="hint" hidden>Select words, then right-click: meaning, highlight</span>
   </div>
   <div id="voice" hidden></div>
   <div id="adj" hidden>
@@ -268,6 +268,7 @@ dialog.box{width:min(620px,94vw);height:fit-content;max-height:92vh;margin:auto;
 <script src="study.js"></script>
 <script src="words.js"></script>
 <script src="dictionary.js"></script>
+<script src="select.js"></script>
 <script src="panels.js"></script>
 </body>
 </html>

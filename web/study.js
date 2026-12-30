@@ -121,7 +121,7 @@
       for (const [a, b] of S) { if (!/[\p{L}\p{N}]/u.test(n.textContent.slice(a, b))) continue; const r = document.createRange(); r.setStart(...spot(a)); r.setEnd(...spot(b)); out.push(r); }
     } return out;
   }
-  const light = r => { if (!self.CSS?.highlights) return; CSS.highlights.delete('voice'); if (r) CSS.highlights.set('voice', new Highlight(r)); };
+  const light = r => { if (!self.CSS?.highlights) return; CSS.highlights.delete('voice'); if (r) { const h = new Highlight(r); h.priority = 2; CSS.highlights.set('voice', h); } };
   function follow(r) { const b = r.getBoundingClientRect(), D = $('read'), d = D.getBoundingClientRect(); if (b.top < d.top + 20 || b.bottom > d.bottom - 60) D.scrollBy({ top: b.top - d.top - d.height * .3, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
   function speak() {
     if (!say) return; const me = say, r = me.list[me.at]; if (!r) return quit(); V.cancel(); me.playing = true; playB.textContent = 'Pause'; light(r); follow(r);

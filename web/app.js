@@ -235,7 +235,7 @@
       a.append(...prose(c, s).slice(1)); a.onmouseenter = () => hot(i); return a;
     }));
     if (!R.list.length) $('flowArt').append(el('p', R.failed ? 'This page’s words couldn’t be read.' : 'No separate stories were found on this page. Choose Page to see it as printed.', 'meta'));
-    $('flowName').textContent = 'Page ' + R.n + (R.list.length ? ' · ' + many(L.length, 'story', 'stories') : ''); $('flowScroll').scrollTop = top;
+    $('flowName').textContent = 'Page ' + R.n + (R.list.length ? ' · ' + many(L.length, 'story', 'stories') : ''); $('flowScroll').scrollTop = top; NR.tell('flowed');
   }
   $('asPage').onclick = () => setView('page'); $('asFlow').onclick = () => setView('flow');
 

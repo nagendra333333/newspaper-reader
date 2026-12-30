@@ -16,11 +16,11 @@ const store = {
 /* ---------- papers, words, bookmarks and clippings ---------- */
 const DB = (() => {
   // f: the last paper of version 1 · photo: words read from page photos · papers: PDFs · shelf: their names and dates
-  // index: the text of every paper, for search · fixes: story corrections · langs: extra languages
-  const STORES = ['f', 'photo', 'papers', 'shelf', 'index', 'marks', 'clips', 'follow', 'fixes', 'langs'], mem = {};
+  // index: the text of every paper, for search · fixes: story corrections · lights: highlighted text · langs: extra languages
+  const STORES = ['f', 'photo', 'papers', 'shelf', 'index', 'marks', 'clips', 'follow', 'fixes', 'langs', 'lights'], mem = {};
   let opening = null;
   const open = () => opening = opening || new Promise(ok => {
-    let r; try { r = indexedDB.open('newspaper-reader', 3); } catch (e) { return ok(null); }
+    let r; try { r = indexedDB.open('newspaper-reader', 4); } catch (e) { return ok(null); }
     r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opening = null; }; ok(r.result); };
     r.onerror = r.onblocked = () => ok(null);      // storage is off: everything still works until the window closes

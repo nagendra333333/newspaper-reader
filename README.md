@@ -28,6 +28,7 @@ If you already have the app, press **Check for updates** instead.
 - **Copy for AI Summary:** copies the story, or its photo, with a ready request to paste into any AI tool.
 - **AI requests:** Summary, 3-bullet brief, Fact-check claims, Explain jargon and Exam notes. Edit them or add your own in the app.
 - **AI on this computer** (optional): if you run a local model, for example with Ollama or LM Studio, **Summarise here** writes the summary inside the app. Only addresses on your own computer are accepted.
+- **Highlight:** select text in a story, right-click it and pick a colour. Highlights stay with the story and are listed under **Saved**.
 - **Bookmarks.**
 - **Clippings** with your own tags and notes, also saved as Markdown, web page or picture files in `Documents\Newspaper Clippings`.
 - **Source stamp:** everything you copy, clip or export ends with the file name, date, page number and whether it was read from the PDF's text or from a page photo.
@@ -40,7 +41,7 @@ If you already have the app, press **Check for updates** instead.
 
 ### On your computer
 - **Background reading:** the rest of the paper is read while you read. Pause it, or limit it to nearby pages on a slow computer.
-- **Storage and backup:** see how much space is used, clear the OCR cache, and export or import bookmarks, clippings, columns, AI requests and corrections.
+- **Storage and backup:** see how much space is used, clear the OCR cache, and export or import bookmarks, highlights, clippings, columns, AI requests and corrections.
 - **Check for updates** installs the newest version from here.
 
 ### Keyboard
@@ -84,6 +85,7 @@ If a step fails, nothing is released and the installed app stays as it is. Progr
 | `web/study.js` | AI requests, clippings, bookmarks, reading aloud |
 | `web/dictionary.js`, `web/words.js` | The dictionary: the meaning card, and finding a word |
 | `web/dict-*.txt` | The dictionaries themselves, made by `dictionary/build.py` |
+| `web/select.js` | The right-click menu for selected text: Meaning, Copy, Highlight |
 | `web/panels.js` | Pages, search, saved things, followed columns, comparing, settings, storage |
 | `web/base.js` | Small helpers and storage |
 | `web/core.js` | Finds the stories on a page |

@@ -44,7 +44,7 @@
 
   /* ---------- the card beside the word ---------- */
   let card = null, from = null;
-  const light = r => { if (!self.CSS?.highlights) return; CSS.highlights.delete('word'); if (r) CSS.highlights.set('word', new Highlight(r)); };
+  const light = r => { if (!self.CSS?.highlights) return; CSS.highlights.delete('word'); if (r) { const h = new Highlight(r); h.priority = 1; CSS.highlights.set('word', h); } };
   function close() { if (!card) return; turn++; card.remove(); card = null; from = null; light(null); }
   function open(raw, near, range) {
     close(); store.set('nr:meaning-used', true); $('hint').hidden = true; card = el('div', null, 'paper'); card.id = 'card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Meaning'); card.dataset.bg = $('dlg').dataset.bg || 'white';
@@ -59,35 +59,11 @@
   // the D key: the Dictionary panel. Inside a story the box only opens from the right-click menu
   NR.dictionary = () => { NR.panel('words'); $('words').querySelector('input')?.focus(); };
 
-  /* ---------- select a word in a story, right-click it, choose Meaning ---------- */
-  const WORD = /[\p{L}\p{M}\p{N}]+(?:[’'&/.-][\p{L}\p{M}\p{N}]+)*/gu, MOST = 5;
-  // the selected words, made whole, with the words around them; null when nothing in this part of the page is selected
-  function chosen(host) {
-    const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return null; const r = s.getRangeAt(0); if (!host.contains(r.commonAncestorContainer) || !s.toString().trim()) return null;
-    const node = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer, block = node.closest('p,h2,h3,h4,li,td,div'), w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), N = []; let len = 0; while (w.nextNode()) { N.push([w.currentNode, len]); len += w.currentNode.length; }
-    const text = N.map(n => n[0].data).join(''), before = document.createRange(); before.selectNodeContents(block); before.setEnd(r.startContainer, r.startOffset); const from = before.toString().length, to = from + r.toString().length;
-    const all = [...text.matchAll(WORD)], got = all.map((m, i) => i).filter(i => all[i].index < to && all[i].index + all[i][0].length > from); if (!got.length) return null; const a = got[0], z = got.at(-1), start = all[a].index, end = all[z].index + all[z][0].length;
-    if (got.length > MOST || to > text.length) return { many: true };
-    const spot = i => { let q = N.length - 1; while (q > 0 && N[q][1] > i) q--; return [N[q][0], i - N[q][1]]; }, range = document.createRange(), e = spot(end - 1); range.setStart(...spot(start)); range.setEnd(e[0], e[1] + 1);
-    const side = (k, d) => { const o = []; for (let i = k; o.length < 3; i += d) { const p = all[Math.min(i, i + d)], q = all[Math.max(i, i + d)]; if (!p || !q || !/^[\s-]+$/.test(text.slice(p.index + p[0].length, q.index))) break; o.push(all[i + d][0]); } return d < 0 ? o.reverse() : o; };
-    return { word: text.slice(start, end).replace(/\s+/g, ' '), range, near: got.length === 1 ? { before: side(a, -1), after: side(z, 1) } : {} };
-  }
-  let menu = null; const shut = () => { menu?.remove(); menu = null; };
-  function ask(e, host) {
-    shut(); const c = chosen(host); if (!c) return; e.preventDefault(); close(); const text = getSelection().toString();
-    menu = el('div', null, 'paper'); menu.id = 'menu'; menu.setAttribute('role', 'menu'); menu.dataset.bg = $('dlg').dataset.bg || 'white';
-    const item = (t, act) => { const b = btn(t, () => { shut(); act(); }); b.setAttribute('role', 'menuitem'); menu.append(b); return b; }, first = item('Meaning', () => { getSelection().removeAllRanges(); open(c.word, c.near, c.range); }); item('Copy', () => putText(text));
-    if (c.many) { first.disabled = true; first.append(el('small', 'Select one word or a short phrase')); }
-    menu.onkeydown = k => { k.stopPropagation(); const L = [...menu.querySelectorAll('button:not(:disabled)')], i = L.indexOf(document.activeElement); if (/^Arrow(Up|Down)$/.test(k.key)) { k.preventDefault(); L[(i + (k.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length].focus(); } }; menu.oncontextmenu = k => k.preventDefault();
-    ($('dlg').open ? $('dlg') : document.body).append(menu); const r = getSelection().getRangeAt(0).getBoundingClientRect(), x = e.clientX || r.left, y = e.clientY || r.bottom; menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px'; menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px'; menu.querySelector('button:not(:disabled)').focus({ preventScroll: true });
-  }
-  for (const host of [$('read'), $('flowScroll')]) {
-    host.addEventListener('contextmenu', e => ask(e, host));
-    host.addEventListener('scroll', () => { shut(); if (!card || !from) return; const r = from.getClientRects()[0], b = host.getBoundingClientRect(); if (!r || r.bottom < b.top || r.top > b.bottom) close(); else place(); }, { passive: true });
-  }
-  addEventListener('keydown', e => { if ((card || menu) && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menu ? shut() : close(); } }, true); addEventListener('resize', () => { shut(); place(); }); addEventListener('blur', shut);
-  document.addEventListener('mousedown', e => { if (menu && !menu.contains(e.target)) shut(); if (card && !card.contains(e.target)) close(); });
-  for (const w of ['closed', 'story', 'turn', 'mode', 'view']) NR.on(w, () => { shut(); close(); }); 
+  Object.assign(NR, { meaning: open, closeMeaning: close });      // select.js: the right-click menu
+  for (const host of [$('read'), $('flowScroll')]) host.addEventListener('scroll', () => { if (!card || !from) return; const r = from.getClientRects()[0], b = host.getBoundingClientRect(); if (!r || r.bottom < b.top || r.top > b.bottom) close(); else place(); }, { passive: true });
+  addEventListener('keydown', e => { if (card && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }, true); addEventListener('resize', place);
+  document.addEventListener('mousedown', e => { if (card && !card.contains(e.target)) close(); });
+  for (const w of ['closed', 'story', 'turn', 'mode', 'view']) NR.on(w, close); 
   const ready = self.requestIdleCallback || (f => setTimeout(f, 500));      // have the words at hand before the first click
   NR.on('story', () => { $('hint').hidden = store.get('nr:meaning-used', false); ready(() => { for (const c of ['en', set().lang]) if (c) Words.load(c).catch(() => { }); }); });
 
