@@ -1,5 +1,5 @@
 # Used by the GitHub workflow on a Windows computer.
-#   -Setup file -Version x.y.z   installs that file and lets the app read tests/sample.pdf by itself
+#   -Setup file -Version x.y.z   installs that file and lets the app try its features on tests/sample.pdf by itself (windows-app/page/self-test.js)
 #   -UpdateTo x.y.z              installs the release before x.y.z and lets the app update itself
 param([string]$Setup, [string]$Version, [string]$UpdateTo)
 $ErrorActionPreference = 'Stop'
@@ -49,9 +49,11 @@ if ($UpdateTo) {
 
 if ((Installed) -ne $Version) { throw "Expected version $Version." }
 $sample = (Resolve-Path (Join-Path $PSScriptRoot 'sample.pdf')).Path
+$ai = Start-Process python -ArgumentList "`"$(Join-Path $PSScriptRoot 'pretend-ai.py')`"" -PassThru -WindowStyle Hidden
 $run = Start-Process $app -ArgumentList '--self-test', "`"$sample`"" -PassThru
 $null = $run.Handle      # keeps the exit code readable
-if (-not $run.WaitForExit(420000)) { $run.Kill(); throw 'The app did not finish its test in 7 minutes.' }
+if (-not $run.WaitForExit(600000)) { $run.Kill(); throw 'The app did not finish its test in 10 minutes.' }
+Stop-Process -Id $ai.Id -ErrorAction SilentlyContinue
 $said = if (Test-Path $result) { Get-Content $result -Raw } else { 'nothing' }
 "The app says: $said"
 if (-not $said.StartsWith('ok')) {
@@ -59,8 +61,14 @@ if (-not $said.StartsWith('ok')) {
   Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10); Level = 1, 2 } -ErrorAction SilentlyContinue | Select-Object -First 4 | ForEach-Object { "--- $($_.ProviderName)"; $_.Message }
 }
 if (-not $said.StartsWith("ok $Version")) { throw 'The test failed.' }
+$clips = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Newspaper Clippings'
+$files = Get-ChildItem $clips
+$files | ForEach-Object { "  $($_.Name)  $($_.Length) bytes" }
+foreach ($kind in '.md', '.html', '.png', '.json') { if (-not ($files | Where-Object { $_.Extension -eq $kind -and $_.Length -gt 200 })) { throw "No $kind file was saved in $clips." } }
+if (-not (Get-Content (Join-Path $clips '*.md') -Raw -Encoding utf8).Contains("Test note $([char]0x20B9)5")) { throw 'The note is not in the Markdown file.' }
 Start-Process "$(Split-Path $app)\Uninstall.exe" -ArgumentList '/S' -Wait
 Start-Sleep 4
 if (Test-Path $app) { throw 'Uninstalling left the app behind.' }
+if (-not (Test-Path $clips)) { throw 'Uninstalling removed the clippings.' }
 'Uninstalled cleanly.'
 exit 0
