@@ -15,7 +15,7 @@ PDFs are never uploaded. The app only uses the internet when you press **Check f
 3. Push to `main`.
 
 GitHub then builds the installer, installs it on a Windows computer, checks that it can read `tests/sample.pdf`, and releases it with the next version number.
-If a step fails, nothing is released and the installed app stays as it is. Progress is on the **Actions** tab and takes about 10 minutes.
+If a step fails, nothing is released and the installed app stays as it is. Progress is on the **Actions** tab and takes about 5 minutes.
 
 ## What is where
 
