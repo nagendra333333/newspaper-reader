@@ -14,6 +14,7 @@ If you already have the app, press **Check for updates** instead.
 - **Text settings:** size, line spacing, column width, font and thickness, with White, Warm, Sepia and Dark backgrounds.
 - **Select area:** drag over any part of a page to open just that part.
 - **Stories that continue on another page** are joined into one. If the app misses one, use **Link continuation** and click the rest. **Unlink** undoes a wrong join.
+- **Dictionary:** click any word in a story for its meaning in English, and in Tamil, Hindi, Telugu, Malayalam, Bengali, Marathi or Urdu if you choose one. **Hear it** says the word, **Slowly** says it slowly. It knows word forms (rose, from rise), phrases (repo rate) and the short forms of business pages (SEBI, IPO, NPA). It is built in, so it needs no internet.
 - **Listen:** reads the story aloud and marks the sentence. Pause, skip a sentence, and change the speed or voice.
 - **Recent papers** open from the start page. The last 5 PDFs are kept (you can change this).
 
@@ -55,6 +56,7 @@ If you already have the app, press **Check for updates** instead.
 | `C` | Copy for AI |
 | `L` | Listen, or stop listening |
 | `+` / `−` | Bigger or smaller |
+| `D` | Dictionary |
 | `/` | Search |
 | `?` | Show this list |
 
@@ -80,6 +82,8 @@ If a step fails, nothing is released and the installed app stays as it is. Progr
 | `web/app.js` | Opening papers, showing pages and stories, text settings, keys |
 | `web/edit.js` | The story-box editor and Link continuation |
 | `web/study.js` | AI requests, clippings, bookmarks, reading aloud |
+| `web/dictionary.js`, `web/words.js` | The dictionary: the meaning card, and finding a word |
+| `web/dict-*.txt` | The dictionaries themselves, made by `dictionary/build.py` |
 | `web/panels.js` | Pages, search, saved things, followed columns, comparing, settings, storage |
 | `web/base.js` | Small helpers and storage |
 | `web/core.js` | Finds the stories on a page |
@@ -91,4 +95,4 @@ If a step fails, nothing is released and the installed app stays as it is. Progr
 
 The first two parts of the version number are in `windows-app/VERSION`; GitHub adds the third.
 
-Free, open-source parts and their licences are listed in `windows-app/licences/`.
+Free, open-source parts and their licences are listed in `windows-app/licences/`. The dictionaries and their licences are described in [`dictionary/README.md`](dictionary/README.md).
