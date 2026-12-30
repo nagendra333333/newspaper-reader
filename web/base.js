@@ -5,7 +5,8 @@ const el = (tag, text, cls) => { const n = document.createElement(tag); if (text
 const btn = (text, act, cls) => { const b = el('button', text, cls); b.type = 'button'; b.onclick = act; return b; };
 const put = (parent, ...kids) => { parent.append(...kids.filter(Boolean)); return parent; };
 const pause = ms => new Promise(r => setTimeout(r, ms));
-const IN_APP = !!self.APP;      // true in the Windows app, where the program can save files and reach a local AI
+const IN_APP = !!self.APP;      // true in the Windows and Android apps, where the program can save files
+const ON_PHONE = !!self.PHONE, HERE = ON_PHONE ? 'phone' : 'computer';      // the Android app: see android/
 
 /* ---------- small settings ---------- */
 const store = {
@@ -44,7 +45,7 @@ const NR = { subs: {}, on(what, f) { (this.subs[what] = this.subs[what] || []).p
 /* ---------- a small window with a title, some content and buttons ---------- */
 function box(title, ...content) {
   const d = el('dialog', null, 'box'), h = el('h2', title), body = el('div', null, 'body'), row = el('div', null, 'row'); h.id = 'bx' + Date.now().toString(36);
-  d.setAttribute('aria-labelledby', h.id); d.dataset.bg = NR.dark?.() ? 'night' : 'white'; put(body, ...content); d.append(h, body, row); document.body.append(d);
+  d.setAttribute('aria-labelledby', h.id); d.dataset.bg = NR.dark?.() ? 'night' : 'white'; if (ON_PHONE) { h.tabIndex = -1; h.autofocus = true; } put(body, ...content); d.append(h, body, row); document.body.append(d);
   d.body = body; d.row = row; d.title2 = h; d.buttons = (...b) => row.replaceChildren(...b); d.buttons(btn('Close', () => d.close()));
   d.addEventListener('close', () => d.remove()); d.addEventListener('mousedown', e => { if (e.target === d) d.close(); }); d.showModal(); return d;
 }
@@ -66,7 +67,7 @@ async function putText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
   const n = el('textarea'); n.value = t; n.style.cssText = 'position:fixed;top:0;opacity:0'; (document.querySelector('dialog[open]') || document.body).append(n); n.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } n.remove(); return ok;
 }
-// In the Windows app files go to Documents\Newspaper Clippings; in a browser they are downloaded.
+// In the Windows and Android apps files go to Documents, Newspaper Clippings; in a browser they are downloaded.
 // Gives back { name, path }. over: replace a file that was saved before.
 async function saveFile(name, data, type = 'text/plain', over = false) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });

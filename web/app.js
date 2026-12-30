@@ -3,7 +3,7 @@
 {
   const OPS = pdfjsLib.OPS;
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
-  let doc = null, job = 0, cur = 1, zoom = 1, pages = [], words = {}, key = '', seen = new Set(), picking = false, showing = null, allDone = false, task = null, view = store.get('nr:view', 'page');
+  let doc = null, job = 0, cur = 1, zoom = 1, pages = [], words = {}, key = '', seen = new Set(), picking = false, showing = null, allDone = false, task = null, view = store.get('nr:view', ON_PHONE ? 'list' : 'page');
   let paper = null, fix = null, hotAt = -1;
   const blank = () => ({ made: {}, gone: {}, links: [], cuts: [], tag: {}, photo: {}, clean: {}, lang: '', date: '' });      // corrections and choices kept for each paper
 
@@ -30,7 +30,7 @@
   let fixT; const saveFix = () => { clearTimeout(fixT); const k = key, f = fix; fixT = setTimeout(() => DB.put('fixes', k, f).catch(() => { }), 150); };
 
   /* ---------- page photos: read the words from the picture ---------- */
-  let held = false; const reach = () => store.get('nr:ahead', 'all');      // how much to read in the background: all | near | off
+  let held = false; const reach = () => store.get('nr:ahead', null) || (ON_PHONE && snaps ? 'near' : 'all');      // how much to read in the background: all | near | off. A phone reads only nearby pages of a photo paper, to spare the battery
   const photo = (() => {
     const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 900;
     const most = phone || (navigator.deviceMemory || 8) <= 4 ? 1 : Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
@@ -51,9 +51,14 @@
       try { model = model || await (await fetch('rupee.json')).json(); const p = await picture(j.d, j.n); if (w.busy === j) w.w.postMessage({ id: j.id, ...p, rupee: model, lang: j.lang, clean: j.clean }, [p.g.buffer]); } catch (e) { if (w.busy === j) { w.busy = null; j.no(e); next(); } }
     }
     const stop = w => { w.w.terminate(); w.dead = true; team = team.filter(q => q !== w); };
+    // a phone reads one page at a time: the open page goes first, and the page that was being read waits
+    function front() {
+      if (ON_PHONE && queue.some(j => j.n === cur) && team.length >= most && team.every(w => w.busy && w.busy.n !== cur && !w.busy.now)) { const w = team.reduce((a, b) => far(b.busy) > far(a.busy) ? b : a), j = w.busy; stop(w); delete part[j.n]; queue.push(j); }
+      next();
+    }
     return {
-      part, next, waiting: () => queue.length, working: () => team.filter(w => w.busy).length,
-      read: (d, n, tell, o) => new Promise((ok, no) => { queue.push({ d, n, ok, no, tell, ...o }); next(); }),
+      part, next, front, waiting: () => queue.length, working: () => team.filter(w => w.busy).length,
+      read: (d, n, tell, o) => new Promise((ok, no) => { queue.push({ d, n, ok, no, tell, ...o }); front(); }),
       hurry(n) { const j = queue.find(q => q.n === n); if (j) j.now = true; next(); },
       rest() { for (const w of [...team]) if (w.busy && !may(w.busy)) { const j = w.busy; stop(w); delete part[j.n]; queue.push(j); } next(); },      // stop pages that may no longer be read; they wait
       clear() { queue = []; for (const w of [...team]) if (w.busy) stop(w); for (const k in part) delete part[k]; }
@@ -61,7 +66,7 @@
   })();
 
   /* ---------- open a PDF ---------- */
-  const say = t => { $('msg').textContent = t; };
+  const say = t => { $('msg').textContent = t; NR.saying?.(t); };
   let tipT; const tip = (t, ms = 5000) => { $('tip').textContent = t; $('tip').hidden = !t; clearTimeout(tipT); if (t && ms) tipT = setTimeout(() => $('tip').hidden = true, ms); };
   async function openFile(name, buf, save, at) {
     const me = ++job; say('Opening ' + name + '…'); tip('Opening ' + name + '…', 0);
@@ -72,7 +77,7 @@
       say(t); tip(doc ? t : '', 8000); return false;
     }
     if (me !== job) return false;
-    if ($('dlg').open) $('dlg').close(); NR.tell('closing'); photo.clear(); if (doc) doc.destroy(); doc = d; left = new Set(); photos = before = 0; began = 0; snaps = false; held = false; pages = []; words = {}; allDone = false; key = 'nr:' + name + ':' + buf.byteLength;
+    if ($('dlg').open) $('dlg').close(); NR.tell('closing'); photo.clear(); if (doc) doc.destroy(); doc = d; left = new Set(); photos = before = 0; began = 0; snaps = false; held = false; pages = []; words = {}; allDone = false; $('desk').classList.remove('zoomed'); key = 'nr:' + name + ':' + buf.byteLength;
     const st = store.get(key, {}); seen = new Set(st.seen || []); zoom = 1;
     fix = { ...blank(), ...await DB.get('fixes', key).catch(() => null) }; read = await recall(key); if (me !== job) return false;
     paper = { key, file: name, title: name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(), date: fix.date || Core.dated(name), family: familyOf(name), pages: d.numPages };
@@ -80,7 +85,7 @@
     $('name').textContent = paper.title; document.title = 'Newspaper reader';
     $('page').replaceChildren(...Array.from({ length: d.numPages }, (_, i) => new Option('Page ' + (i + 1) + ' of ' + d.numPages, i + 1)));
     $('start').hidden = true; $('open').hidden = false; $('open').textContent = 'Open another'; document.body.classList.add('doc'); for (const i of ['nav', 'zoom', 'tools', 'listBtn', 'stripBtn']) $(i).hidden = false;
-    if (innerWidth <= 900) panel(null); else if (!open || open === 'more-p') panel('list'); tip('');
+    if (innerWidth <= 900 || ON_PHONE) panel(null); else if (!open || open === 'more-p') panel('list'); tip('');
     setView(view, true); NR.tell('open', paper);
     const first = go(at?.n || Math.min(st.page || 1, d.numPages)); explore(me); await first; return me === job;
   }
@@ -94,8 +99,8 @@
       progress(n, N); const { scan } = await peek(n, me); if (!live()) return;
       // a paper made of page photos is read in the background; the odd full-page ad in a normal paper only when it's opened
       if ((scan || fix.photo[n]) && !known(n)) later.push(n); else all.push(find(n, me));
-      if (!snaps && later.length > 2 && later.length > n * .5) { snaps = true; began = Date.now(); photos = later.length; }
-      if (snaps || reach() !== 'all') { snaps = snaps || later.length > 0; photos = Math.max(photos, left.size + later.length); if (!began) began = Date.now(); for (const q of later.splice(0)) all.push(find(q, me)); }
+      if (!snaps && later.length > 2 && later.length > n * .5) { snaps = true; began = Date.now(); }
+      if (snaps || reach() !== 'all') { snaps = snaps || later.length > 0; const next = later.splice(0).filter(q => reach() === 'all' || Math.abs(q - cur) <= 2); photos = Math.max(photos, left.size + next.length); if (!began) began = Date.now(); for (const q of next) all.push(find(q, me)); }
       await pause(15);
     }
     looked = true; progress(); await Promise.all(all); if (!live()) return;
@@ -105,8 +110,8 @@
   let step1 = '';
   function progress(n, of) {
     if (n) step1 = 'Finding stories: page ' + n + ' of ' + of; else if (looked) step1 = '';
-    const busy = left.size && snaps, text = busy ? 'This paper is saved as page photos. Words read on ' + (photos - left.size) + ' of ' + photos + ' pages' + eta() + '. You can start with any page that’s ready.' : step1;
-    $('prog').textContent = held && (busy || step1) ? 'Background reading is paused' + (busy ? ', with ' + many(left.size, 'page') + ' left' : '') + '. The page you open is still read.' : text;
+    const near = reach() === 'near', wait = near ? [...left].filter(q => Math.abs(q - cur) <= 2).length : left.size, busy = wait && snaps, text = busy && near ? 'This paper is saved as page photos. The pages next to yours are being read, ' + many(wait, 'page') + ' left.' : busy ? 'This paper is saved as page photos. Words read on ' + (photos - left.size) + ' of ' + photos + ' pages' + eta() + '. You can start with any page that’s ready.' : step1;
+    $('prog').textContent = held && (busy || step1) ? 'Background reading is paused' + (busy ? ', with ' + many(wait, 'page') + ' left' : '') + '. The page you open is still read.' : text;
     $('hold').hidden = !(busy || step1); $('hold').textContent = held ? 'Carry on reading' : 'Pause reading';
     if (left.has(cur)) { const p = Math.round(photo.part[cur] || 0); $('lh').textContent = 'Reading this page… ' + (p ? p + '%' : ''); if (!again) tip('This page is a photo, so its words are being read first. This usually takes under a minute.', 0); }
   }
@@ -177,7 +182,7 @@
   async function go(n, top = true) {
     cur = n; if (!$('tip').hidden && !again) tip(''); $('page').value = n; $('prev').disabled = n < 2; $('next').disabled = n >= doc.numPages; save(); hotAt = -1;
     $('ov').replaceChildren(); $('ol').replaceChildren(); $('flowArt').replaceChildren(); $('flowName').textContent = 'Page ' + n; if (top) { $('desk').scrollTo(0, 0); $('flowScroll').scrollTo(0, 0); }
-    NR.tell('turn', n); photo.next(); if (reach() !== 'all' && !pages[n - 1]) explore();
+    NR.tell('turn', n); photo.front(); if (reach() !== 'all' && !pages[n - 1]) explore();
     const me = job; $('lh').textContent = 'Finding stories…'; const wait = find(n, me); if (view === 'page') await draw(); progress(); const R = await wait; if (me !== job || cur !== n || !R) return R;
     if (allDone) join(); mark(R); NR.tell('page', n); if (view === 'page' && R.list.length && hinted !== me) { hinted = me; tip('Tap any story to read it as text.', 6000); } return R;
   }
@@ -209,7 +214,7 @@
     }));
     const n = R.list.length, u = R.list.filter(s => !isRead(s)).length;
     $('lh').textContent = n ? many(n, 'story', 'stories') + ' on this page' + (only && u < n ? ', ' + u + ' unread' : '') : 'No stories found on this page';
-    if (!n) tip(R.failed === 'lang' ? 'This paper’s language isn’t on this computer yet. Open Settings, then Language.' : R.failed ? 'This page’s words couldn’t be read. Close and open the reader, then try again.' : R.text ? 'No separate stories found here. Use “Select area” and drag over the part you want to read, or “Edit stories” to draw one.' : 'No words were found on this page.', 8000);
+    if (!n) tip(R.failed === 'lang' ? 'This paper’s language isn’t on this ' + HERE + ' yet. Open ' + (ON_PHONE ? 'More' : 'Settings') + ', then “Get more languages”.' : R.failed ? 'This page’s words couldn’t be read. Close and open the reader, then try again.' : R.text ? 'No separate stories found here. Use “Select area” and drag over the part you want to read, or “Edit stories” to draw one.' : 'No words were found on this page.', 8000);
     if (view === 'flow') flow(R); NR.tell('marked', cur);
   }
   const mins = n => Math.max(1, Math.round(n / 220)) + ' min read';
@@ -221,12 +226,12 @@
     let best = 1e12; L.forEach((s, i) => { if (s.box && on(s.box, 0)) { const a = (s.box.x1 - s.box.x0) * (s.box.y1 - s.box.y0); if (a < best) { best = a; k = i; } } }); return k;
   }
 
-  /* ---------- Reader view: the whole page as one column of text ---------- */
+  /* ---------- Reader view: the whole page as one column of text. On the phone there is also 'list', the stories as a list ---------- */
   function setView(v, quiet) {
-    view = v; store.set('nr:view', v); const f = v === 'flow'; if (f && picking) pickMode(false);
-    $('asPage').setAttribute('aria-pressed', !f); $('asFlow').setAttribute('aria-pressed', f); $('desk').hidden = f; $('flow').hidden = !f; $('zoom').hidden = f; tip('');
+    view = v; store.set('nr:view', v); const f = v === 'flow', p = v === 'page'; if (!p && picking) pickMode(false);
+    $('asPage').setAttribute('aria-pressed', p); $('asFlow').setAttribute('aria-pressed', f); $('desk').hidden = !p; $('flow').hidden = !f; $('zoom').hidden = !p; tip('');
     if (f) $('flow').insertBefore($('adj'), $('flowScroll')); $('adj').hidden = true; for (const b of ['adjBtn', 'adjBtn2']) { $(b).setAttribute('aria-expanded', false); $(b).setAttribute('aria-pressed', false); }
-    dress(false); if (quiet) return; NR.tell('view', v); if (f) { const R = pages[cur - 1]; if (R) flow(R); $('flowScroll').focus({ preventScroll: true }); } else draw();
+    dress(false); if (quiet) return; NR.tell('view', v); if (f) { const R = pages[cur - 1]; if (R) flow(R); $('flowScroll').focus({ preventScroll: true }); } else if (p) draw();
   }
   function flow(R) {
     const top = $('flowScroll').scrollTop, L = R.list.filter(s => !s.prev || s.prev.page !== R.n);
@@ -257,7 +262,7 @@
     if (NR.tapped?.(s)) return;      // edit.js is waiting for a story to link
     if (s) show(s); else tip('No story there. Tap a headline or a column of text.', 3000);
   };
-  function pickMode(on) { if (on && view === 'flow') setView('page'); if (on) NR.tell('closing'); picking = on; $('pick').setAttribute('aria-pressed', on); $('sheet').classList.toggle('pick', on); hot(-1); tip(on ? 'Drag over any part of the page. It opens as text or as a photo.' : '', on ? 0 : 1); }
+  function pickMode(on) { if (on && view !== 'page') setView('page'); if (on) NR.tell('closing'); picking = on; $('pick').setAttribute('aria-pressed', on); $('sheet').classList.toggle('pick', on); hot(-1); tip(on ? 'Drag over any part of the page. It opens as text or as a photo.' : '', on ? 0 : 1); }
 
   /* ---------- the side panels ---------- */
   let open = null;
@@ -365,7 +370,7 @@
   }
 
   /* ---------- text settings, for the popup and the Reader view ---------- */
-  const base = { fs: 20, lh: 1.6, w: '34em', ff: 'serif', fw: '400', bg: '', tint: true }; let T = { ...base, ...store.get('nr:text', {}) };
+  const base = { fs: ON_PHONE ? 18 : 20, lh: 1.6, w: '34em', ff: 'serif', fw: '400', bg: '', tint: true }; let T = { ...base, ...store.get('nr:text', {}) };
   const FF = { serif: '"Source Serif 4",Georgia,"Noto Serif",serif', sans: '"Atkinson Hyperlegible",Verdana,"Noto Sans",sans-serif', system: 'system-ui,Arial,sans-serif' };
   const dark = NR.dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; };
   function dress(write) {
@@ -439,6 +444,11 @@
   $('open').onclick = $('open2').onclick = () => $('file').click(); $('file').onchange = e => { pickFile(e.target.files[0]); e.target.value = ''; };
   $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1); $('page').onchange = e => go(+e.target.value);
   const zoomTo = async z => { const D = $('desk'), a = (D.scrollLeft + D.clientWidth / 2) / D.scrollWidth, b = (D.scrollTop + D.clientHeight / 2) / D.scrollHeight; zoom = Math.max(.5, Math.min(4, z)); const p = draw(); D.scrollLeft = a * D.scrollWidth - D.clientWidth / 2; D.scrollTop = b * D.scrollHeight - D.clientHeight / 2; await p; };
+  // two fingers: zoom to z and keep the point of the page that was at fx, fy under x, y (all on the screen)
+  async function zoomAt(z, fx, fy, x = fx, y = fy) {
+    const D = $('desk'), S = $('sheet'), r = S.getBoundingClientRect(), u = (fx - r.left) / r.width, v = (fy - r.top) / r.height, was = zoom; zoom = Math.max(1, Math.min(6, z)); const k = zoom / was, w = S.offsetWidth * k, h = S.offsetHeight * k;
+    S.style.width = w + 'px'; S.style.height = h + 'px'; D.classList.toggle('zoomed', zoom > 1.02); const q = S.getBoundingClientRect(); D.scrollLeft += q.left + u * w - x; D.scrollTop += q.top + v * h - y; await draw();
+  }
   $('in').onclick = () => zoomTo(zoom * 1.3); $('out').onclick = () => zoomTo(zoom / 1.3);
   $('pick').onclick = () => pickMode(!picking);
   addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
@@ -488,8 +498,8 @@
   }
 
   Object.defineProperties(NR, Object.getOwnPropertyDescriptors({      // live values: NR.cur is always the open page
-    go, show, find, openFile, openKept, tip, panel, setView, pickMode, reread, forget, explore, hold, saveFix, relink: join, mark, draw, at, story, storyText, cite, isScan, picture, aiText, copyAI, prose, chain, trim, KEEP, reach, hit, lean, frame,
-    get doc() { return doc; }, get cur() { return cur; }, get pages() { return pages; }, get words() { return words; }, get paper() { return paper; }, get fix() { return fix; }, get showing() { return showing; }, get view() { return view; }, get mode() { return mode; }, get held() { return held; }, get busy() { return left.size > 0 || !!step1; }, get open() { return open; }, isRead, id,
+    go, show, find, openFile, openKept, tip, panel, setView, pickMode, reread, forget, explore, hold, saveFix, relink: join, mark, draw, at, story, storyText, cite, isScan, picture, aiText, copyAI, prose, chain, trim, KEEP, reach, hit, lean, frame, step, zoomAt, bigger, hot, chosenFile: f => pickFile(f),
+    get doc() { return doc; }, get cur() { return cur; }, get pages() { return pages; }, get words() { return words; }, get paper() { return paper; }, get fix() { return fix; }, get showing() { return showing; }, get view() { return view; }, get mode() { return mode; }, get held() { return held; }, get busy() { return left.size > 0 || !!step1; }, get open() { return open; }, get zoom() { return zoom; }, get photoScale() { return scale; }, set photoScale(v) { scale = Math.max(.5, Math.min(6, v)); fitShots(); }, isRead, id,
     showMode: m => setMode(m), rest: () => photo.rest(), hurry: n => photo.hurry(n),
     // show a story that is only kept as text: a search result or clipping from another paper
     showText(c) { waiting = false; showing = { c }; paintStory(c); openDlg(); NR.tell('story', showing); },

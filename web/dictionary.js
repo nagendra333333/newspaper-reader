@@ -11,7 +11,7 @@
   /* ---------- look a word up and show it in `host` ---------- */
   let turn = 0;
   async function show(host, raw, near = {}) {
-    const me = ++turn, w = Words.clean(raw), own = script(w), lang = own || set().lang; host.classList.add('def'); if (!w) return host.replaceChildren(el('p', 'Type a word here. In a story, select a word, right-click it and choose Meaning.'));
+    const me = ++turn, w = Words.clean(raw), own = script(w), lang = own || set().lang; host.classList.add('def'); if (!w) return host.replaceChildren(el('p', 'Type a word here. In a story, ' + (ON_PHONE ? 'press and hold a word, then choose Meaning.' : 'select a word, right-click it and choose Meaning.')));
     const slow = setTimeout(() => { if (me === turn) host.replaceChildren(el('p', 'Opening the dictionary…')); }, 120);
     try { await Promise.all(['en', lang].filter(Boolean).map(Words.load)); } catch (e) { console.error(e); clearTimeout(slow); if (me === turn) host.replaceChildren(el('p', 'The dictionary couldn’t be opened. Close the reader and open it again.')); return; }
     clearTimeout(slow); if (me !== turn) return; const out = [], again = (word, text, cls) => btn(text, () => host.look(word), cls);
@@ -37,7 +37,7 @@
   }
   // the speaker buttons
   function say(w, l) {
-    const r = el('div', null, 'say'), go = slow => async () => { if (!await NR.sayWord(w, l, slow)) r.replaceChildren(el('p', 'This computer has no voice for ' + (l === 'en' ? 'English' : langName(l)) + '. In Windows, add one under Settings, Time & language, Speech.')); }, a = btn(null, go(false)), b = btn('Slowly', go(true)); a.append(icon(), 'Hear it'); r.append(a, b);
+    const r = el('div', null, 'say'), go = slow => async () => { if (!await NR.sayWord(w, l, slow)) r.replaceChildren(el('p', 'This ' + HERE + ' has no voice for ' + (l === 'en' ? 'English' : langName(l)) + '. ' + NR.voiceHelp)); }, a = btn(null, go(false)), b = btn('Slowly', go(true)); a.append(icon(), 'Hear it'); r.append(a, b);
     if (l !== 'en' && !NR.canSay?.(l)) return null; return r;
   }
   function chooser(then) { const s = choice([['', 'Choose a language'], ...LANG.map(l => [l[0], l[1] + ' · ' + l[2]])], ''), l = field('Also show the meaning in', s); l.classList.add('add'); l.style.marginTop = '16px'; s.onchange = () => { keep({ lang: s.value }); then(); if (NR.open === 'words') panel(); }; return l; }
@@ -79,6 +79,6 @@
   NR.on('panel', p => { if (p === 'words') panel(); });
   function about() {
     box('About these dictionaries', el('p', 'They are built in and work without the internet. A word can have a meaning that isn’t listed, so read the sentence too.'), el('p', 'English: WordNet 3.1, copyright 2011 by Princeton University, with extra words written for this app.'),
-      el('p', 'Hindi, Tamil, Telugu, Bengali, Marathi and Urdu: the Langle dictionaries, made from Wiktionary and Wikidata. Some of their meanings were written by AI. Licence: CC BY-SA 4.0.'), el('p', 'Malayalam: the Olam English-Malayalam dictionary by Kailash Nadh and contributors. Licence: Open Database License (ODbL).'), el('p', 'Voices come from Windows. For more, open Windows Settings, then Time & language, then Speech.'));
+      el('p', 'Hindi, Tamil, Telugu, Bengali, Marathi and Urdu: the Langle dictionaries, made from Wiktionary and Wikidata. Some of their meanings were written by AI. Licence: CC BY-SA 4.0.'), el('p', 'Malayalam: the Olam English-Malayalam dictionary by Kailash Nadh and contributors. Licence: Open Database License (ODbL).'), el('p', ON_PHONE ? 'Voices come from your phone. ' + NR.voiceHelp : 'Voices come from Windows. For more, open Windows Settings, then Time & language, then Speech.'));
   }
 }

@@ -55,7 +55,7 @@
     const look = btn('Find models', async () => { save(); msg.textContent = 'Looking…'; const r = await call('models', { url: url.value.trim() }).catch(() => ({ error: 'off' })); if (r.error || !r.models?.length) { msg.textContent = r.error ? why(r.error) : 'The program answered, but it has no models yet.'; return; } const was = models.value; models.replaceChildren(...r.models.map(m => new Option(m, m))); if (r.models.includes(was)) models.value = was; on.input.checked = true; save(); msg.textContent = 'Found ' + many(r.models.length, 'model') + '. “Summarise here” is now in the story popup.'; });
     box('AI on this computer', el('p', 'Optional. If you run an AI model on this computer, for example with Ollama or LM Studio, the app can ask it for a summary directly. Nothing leaves the computer. “Copy for AI” keeps working as before.'), field('Address', url, 'Ollama: http://localhost:11434/v1. LM Studio: http://localhost:1234/v1.'), look, field('Model', models), on, msg);
   }
-  const shown = () => { $('local').hidden = !(IN_APP && AI().on && AI().model); }; shown(); $('local').onclick = summarise; NR.setupAI = setupAI;
+  const shown = () => { $('local').hidden = !(IN_APP && !ON_PHONE && AI().on && AI().model); }; shown(); $('local').onclick = summarise; NR.setupAI = setupAI;
 
   /* ---------- bookmarks ---------- */
   let marks = []; const ready = DB.all('marks').then(m => { marks = m || []; }).catch(() => { });
@@ -96,20 +96,21 @@
       try {
         if (!old && (want.png || can)) { msg.textContent = 'Cutting out the printed story…'; try { c.png = await NR.picture(q, [], [[c.cite, false]]); } catch (e) { console.warn(e); if (want.png) throw Error('png'); } }
         const got = await write(c, want); await DB.put('clips', c.id, c); NR.tell('saved'); d.close(); if ($('dlg').open) { $('clip').textContent = got ? 'Clipped, ' + many(got, 'file') + ' saved' : 'Clipped'; } else NR.tip('Saved', 2500);
-      } catch (e) { console.error(e); ok.disabled = false; msg.textContent = e.message === 'png' ? 'The picture couldn’t be made. Untick it and save again.' : 'The file couldn’t be saved. Close it if it’s open in another program, then try again.'; }
-    }, 'main'); d.buttons(btn('Cancel', () => d.close()), ok); (old ? note : tags).focus();
+      } catch (e) { console.error(e); ok.disabled = false; msg.textContent = e.message === 'png' ? 'The picture couldn’t be made. Untick it and save again.' : ON_PHONE ? 'The file couldn’t be saved. Check that the phone has free space, then try again.' : 'The file couldn’t be saved. Close it if it’s open in another program, then try again.'; }
+    }, 'main'); d.buttons(btn('Cancel', () => d.close()), ok); if (!ON_PHONE) (old ? note : tags).focus();
   }
   $('clip').onclick = () => clipForm(); Object.assign(NR, { clipForm, writeClip: write });
   NR.showClip = c => NR.showText({ title: c.title, deck: c.deck, by: c.by, rows: c.rows, paras: [...c.paras, ...(c.note ? [{ t: 'My notes', h: true }, ...c.note.split(/\n+/).map(t => ({ t }))] : [])], notes: [], pages: [c.n], words: c.paras.reduce((n, p) => n + p.t.split(' ').length, 0), paper: { file: c.src, title: c.paper, date: c.date, key: c.key, scan: c.scan } });
 
   /* ---------- read aloud ---------- */
+  NR.voiceHelp = ON_PHONE ? 'Add one in your phone’s Settings: search there for “text-to-speech”.' : 'In Windows, add one under Settings, Time & language, Speech.';
   const V = self.speechSynthesis, vb = $('voice'); let say = null;      // say = { list: [range], at, playing }
   const playB = btn('Pause', () => say.playing ? halt() : speak()), prevB = btn('‹ Sentence', () => jump(-1)), nextB = btn('Sentence ›', () => jump(1)), rate = choice([[.7, '0.7×'], [.85, '0.85×'], [1, '1×'], [1.15, '1.15×'], [1.3, '1.3×'], [1.5, '1.5×'], [1.75, '1.75×'], [2, '2×']], store.get('nr:rate', 1)), voices = choice([], ''), note = el('span');
   rate.setAttribute('aria-label', 'Speed'); voices.setAttribute('aria-label', 'Voice'); vb.append(playB, prevB, nextB, rate, voices, note, btn('Stop', quit));
   const code = () => ({ hin: 'hi', tam: 'ta', tel: 'te', kan: 'kn', mal: 'ml', ben: 'bn', mar: 'mr', guj: 'gu', pan: 'pa', ori: 'or' })[(NR.fix?.lang || 'eng').split('+')[0]] || 'en';
   function listVoices() {
     const all = V?.getVoices() || [], l = code(), fit = all.filter(v => v.lang.toLowerCase().startsWith(l)), L = fit.length ? fit : all, order = v => (/en-IN/i.test(v.lang) ? 0 : /en-GB/i.test(v.lang) ? 1 : 2) + (v.localService ? 0 : .5), was = store.get('nr:voice:' + l, '');
-    L.sort((a, b) => order(a) - order(b)); voices.replaceChildren(...L.map(v => new Option(v.name.replace(/^Microsoft /, '').replace(/ - .*/, '') + ' (' + v.lang + ')', v.voiceURI))); voices.hidden = !L.length; if (L.some(v => v.voiceURI === was)) voices.value = was; note.textContent = !all.length ? 'No voices were found. In Windows, add one under Settings, Time & language, Speech.' : l !== 'en' && !fit.length ? 'No voice for this language is installed, so it may sound wrong.' : ''; return all.length;
+    L.sort((a, b) => order(a) - order(b)); voices.replaceChildren(...L.map(v => new Option(v.name.replace(/^Microsoft /, '').replace(/ - .*/, '') + ' (' + v.lang + ')', v.voiceURI))); voices.hidden = !L.length; if (L.some(v => v.voiceURI === was)) voices.value = was; note.textContent = !all.length ? 'No voices were found. ' + NR.voiceHelp : l !== 'en' && !fit.length ? 'No voice for this language is installed, so it may sound wrong.' : ''; return all.length;
   }
   // sentences as ranges of the text on screen, so the one being read can be marked
   function sentences() {
@@ -126,18 +127,18 @@
   function speak() {
     if (!say) return; const me = say, r = me.list[me.at]; if (!r) return quit(); V.cancel(); me.playing = true; playB.textContent = 'Pause'; light(r); follow(r);
     const u = new SpeechSynthesisUtterance(r.toString().trim().replace(/₹\s?/g, code() === 'en' ? 'rupees ' : '₹')), v = V.getVoices().find(q => q.voiceURI === voices.value); if (v) { u.voice = v; u.lang = v.lang; } u.rate = +rate.value; me.u = u; prevB.disabled = me.at < 1; nextB.disabled = me.at >= me.list.length - 1;
-    u.onend = () => { if (say === me && me.u === u && me.playing) { me.at++; speak(); } }; u.onerror = e => { if (say === me && me.u === u && !/interrupted|canceled/.test(e.error)) { halt(); note.textContent = 'This voice stopped working. Choose another one.'; } }; V.speak(u);
+    u.onend = () => { if (say === me && me.u === u && me.playing) { me.at++; speak(); } }; u.onerror = e => { if (say === me && me.u === u && !/interrupted|canceled/.test(e.error)) { halt(); note.textContent = 'This voice stopped working. Choose another one.'; } }; V.speak(u); NR.tell('voice', 'play');
   }
-  function halt() { if (!say) return; say.playing = false; say.u = null; V.cancel(); playB.textContent = 'Play'; }
+  function halt() { if (!say) return; say.playing = false; say.u = null; V.cancel(); playB.textContent = 'Play'; NR.tell('voice', 'pause'); }
   function jump(d) { if (!say) return; say.at = Math.max(0, Math.min(say.list.length - 1, say.at + d)); if (say.playing) speak(); else { light(say.list[say.at]); follow(say.list[say.at]); prevB.disabled = say.at < 1; nextB.disabled = say.at >= say.list.length - 1; } }
-  function quit() { if (say) { say.playing = false; say = null; } V?.cancel(); light(null); vb.hidden = true; $('hear').setAttribute('aria-pressed', false); $('hear').textContent = 'Listen'; }
+  function quit() { if (say) { say.playing = false; say = null; NR.tell('voice', 'stop'); } V?.cancel(); light(null); vb.hidden = true; $('hear').setAttribute('aria-pressed', false); $('hear').textContent = 'Listen'; }
   rate.onchange = () => { store.set('nr:rate', +rate.value); if (say?.playing) speak(); }; voices.onchange = () => { store.set('nr:voice:' + code(), voices.value); if (say?.playing) speak(); }; V?.addEventListener?.('voiceschanged', () => { if (say && voices.options.length !== V.getVoices().length) listVoices(); });
   $('hear').hidden = !V;
   $('hear').onclick = () => {
     if (say) return quit(); if (NR.mode === 'photo') NR.showMode('text'); vb.hidden = false; $('hear').setAttribute('aria-pressed', true); $('hear').textContent = 'Stop listening'; const n = listVoices(); say = { list: sentences(), at: 0, playing: false };
     if (n) speak(); else { playB.textContent = 'Play'; setTimeout(() => { if (say && !say.playing && listVoices()) speak(); }, 600); }
   };
-  NR.voice = () => say;
+  NR.voice = () => say; NR.listen = { toggle: () => say && (say.playing ? halt() : speak()), pause: () => say?.playing && halt(), play: () => say && !say.playing && speak(), next: () => jump(1), prev: () => jump(-1), stop: quit };      // for the phone’s lock screen
   /* ---------- one word, for the dictionary: the voice chosen for Listen, or the best one for the language ---------- */
   const voicesFor = l => (V?.getVoices() || []).filter(v => v.lang.toLowerCase().startsWith(l)).sort((a, b) => { const o = v => (v.voiceURI === store.get('nr:voice:' + l, '') ? -5 : 0) + (/en-IN/i.test(v.lang) ? 0 : /en-GB/i.test(v.lang) ? 1 : 2) + (v.localService ? 0 : .5); return o(a) - o(b); });
   NR.canSay = l => voicesFor(l).length > 0;

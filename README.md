@@ -1,10 +1,29 @@
 # Newspaper Reader
 
-Open any newspaper PDF, click a story, and read it in large, clear text or as a photo of the printed story.
+Open any newspaper PDF, tap or click a story, and read it in large, clear text or as a photo of the printed story. For Windows and Android.
+
+**[Download the Android app](https://github.com/nagendra333333/newspaper-reader/releases/latest/download/Newspaper-Reader.apk)**
+(Android 10 or newer). Open the file on your phone and choose **Install**. The first time, Android asks you to allow installing from your browser or Files app.
 
 **[Download the Windows installer](https://github.com/nagendra333333/newspaper-reader/releases/latest/download/Newspaper-Reader-Setup.exe)**
 (Windows 10 or 11, 64-bit). Windows may say "Windows protected your PC", because the app isn't signed: click **More info**, then **Run anyway**.
 If you already have the app, press **Check for updates** instead.
+
+## On a phone
+
+The Android app has the same reader, laid out for a hand:
+
+- **The bar at the bottom:** Papers, Read, Search, Saved and More. **Read** shows a page as a list of **Stories**, as the printed **Page**, or as one long **Reader** text.
+- **Tap a story** and it fills the screen. Listen, Bookmark and Copy for AI Summary are under your thumb; the ⋮ button has the rest.
+- **Press and hold a word** for **Meaning**, **Copy**, **Share** and the highlight colours. Tap a highlight to change or remove it.
+- **Swipe sideways** for the next story or page. **Spread two fingers**, or tap twice, to zoom a page or a photo.
+- **Share a PDF to the app** from WhatsApp, Gmail, Telegram or Files, or choose it there with "Open with".
+- **Send to an app:** the arrow beside Copy for AI Summary sends the story straight to ChatGPT, Claude, Gemini or another app.
+- **Listen with the screen off.** Pause and skip from the notification, the lock screen or your headphones.
+- Dark mode, large system text, landscape and tablets are supported, and Back always closes the last thing you opened.
+- To spare the battery, a paper made of page photos is read only around the page you are on. Change this under **More**, **Read ahead**.
+
+Not on the phone: AI on this computer, and keyboard shortcuts. To bring your bookmarks, highlights and clippings from the computer, use **Export a backup** there and **Import a backup** on the phone.
 
 ## Features
 
@@ -64,16 +83,16 @@ If you already have the app, press **Check for updates** instead.
 ## Privacy
 
 PDFs are never uploaded. The app uses the internet only when you press **Check for updates** or download a language.
-Papers, search text, bookmarks and settings are kept in `%LOCALAPPDATA%\NewspaperReader`.
+Papers, search text, bookmarks and settings are kept in `%LOCALAPPDATA%\NewspaperReader` on Windows, and in the app's own space on Android.
 
 ## Changing the app
 
-1. Change the files in `web/` (the reader) or `windows-app/` (the Windows program).
+1. Change the files in `web/` (the reader, used by both apps), `windows-app/` (the Windows program) or `android/` (the Android program and the phone's layout).
 2. Commit with a short message in plain words. **The message is what people see under "What changed"** in the update window.
 3. Push to `main`.
 
-GitHub then builds the installer, installs it on a Windows computer, tries the features on `tests/sample.pdf`, and releases it with the next version number.
-If a step fails, nothing is released and the installed app stays as it is. Progress is on the **Actions** tab and takes about 5 minutes.
+GitHub then builds both apps, tries the features on a Windows computer and on an Android phone emulator with `tests/sample.pdf`, and releases both with the next version number.
+If a step fails, nothing is released and the installed apps stay as they are. Progress is on the **Actions** tab and takes about 10 minutes.
 
 ## What is where
 
@@ -92,7 +111,9 @@ If a step fails, nothing is released and the installed app stays as it is. Progr
 | `web/scan.js`, `web/ocr.js` | Read page photos and clean them up |
 | `windows-app/app/src/` | The Windows program (Rust): updates, clipping files, languages, local AI |
 | `windows-app/installer.nsi` | The installer |
-| `tests/` | An invented newspaper and the Windows test |
+| `android/src/reader/` | The Android program (Java): the window, voices, lock-screen buttons, saving, sharing, updates |
+| `android/page/` | The phone's layout and its link to the program |
+| `tests/` | An invented newspaper, the Windows test and the Android test |
 | `.github/workflows/` | The build, test and release steps |
 
 The first two parts of the version number are in `windows-app/VERSION`; GitHub adds the third.

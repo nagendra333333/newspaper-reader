@@ -1,11 +1,12 @@
-# Every push to main that changes the app: build the installer, try it on a real Windows computer,
-# and only if that works, release it. The app's "Check for updates" button then finds it.
+# Every push to main that changes the app: build the Windows installer and the Android app, try the first on a real
+# Windows computer and the second on an Android phone emulator, and only if both work, release them together.
+# "Check for updates" in either app then finds the new version.
 name: Build, test and release
 
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'windows-app/**', 'tests/**', '.github/workflows/release.yml']
+    paths: ['web/**', 'windows-app/**', 'android/**', 'tests/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,6 +18,7 @@ concurrency:
 
 env:
   SETUP: Newspaper-Reader-Setup.exe
+  APK: Newspaper-Reader.apk
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
 
@@ -47,6 +49,52 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+  android:
+    name: build for Android
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and sign the app
+        env:
+          APP_VERSION: ${{ needs.build.outputs.version }}
+          VERSION_CODE: ${{ github.run_number }}
+          UPDATE_REPO: ${{ github.repository }}
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          TEST: 1
+        run: |
+          [ -n "$ANDROID_KEY" ] || { echo "The secret ANDROID_KEY is missing: see android/README.md"; exit 1; }
+          android/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: android/*.apk
+          if-no-files-found: error
+          retention-days: 5
+
+  test-android:
+    name: test on Android
+    needs: [build, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install it on an emulator and read a sample paper
+        run: |
+          gh run download ${{ github.run_id }} -n android; pip install -q websocket-client
+          # the version before, if there is one: the new app must install over it
+          gh release download --pattern "$APK" --output before.apk 2>/dev/null || echo "no Android release yet"
+          tests/emulator.sh 36 python3 tests/android.py reader-test.apk "$APK" "$VERSION" before.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-pictures
+          path: shots
+          retention-days: 14
+
   test:
     needs: build
     runs-on: windows-latest
@@ -61,7 +109,7 @@ jobs:
         run: tests/windows.ps1 -Setup $env:SETUP -Version $env:VERSION
 
   release:
-    needs: [build, test]
+    needs: [build, test, test-android]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -75,15 +123,16 @@ jobs:
           fetch-depth: 0
       - name: Release it
         run: |
-          gh run download ${{ github.run_id }} -n setup
+          gh run download ${{ github.run_id }} -n setup; gh run download ${{ github.run_id }} -n android
           last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           git log --no-merges --format='- %s' ${last:+$last..}HEAD | head -12 > notes.md
           python3 - <<'PY'
           import hashlib, json, os
-          name = os.environ['SETUP']; data = open(name, 'rb').read()
-          json.dump({'version': os.environ['VERSION'], 'file': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'notes': open('notes.md').read().strip()}, open('latest.json', 'w'), indent=1)
+          for name, out in ((os.environ['SETUP'], 'latest.json'), (os.environ['APK'], 'latest-android.json')):
+              data = open(name, 'rb').read()
+              json.dump({'version': os.environ['VERSION'], 'file': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'notes': open('notes.md').read().strip()}, open(out, 'w'), indent=1)
           PY
-          gh release create "v$VERSION" "$SETUP" latest.json --target "$GITHUB_SHA" --title "Newspaper Reader $VERSION" --notes-file notes.md --latest
+          gh release create "v$VERSION" "$SETUP" latest.json "$APK" latest-android.json --target "$GITHUB_SHA" --title "Newspaper Reader $VERSION" --notes-file notes.md --latest
 
   try-update:
     name: Update from the version before
