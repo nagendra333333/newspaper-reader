@@ -13,6 +13,8 @@ if [ -n "$UBUNTU_RUST" ]; then
 else
   (cd app && cargo build --locked --release --target x86_64-pc-windows-gnu)                   # 2. the program
 fi
-mkdir -p build; cp "$(ls -t app/target/x86_64-pc-windows-gnu/release/build/webview2-com-sys-*/out/x64/WebView2Loader.dll | head -1)" build/
+loader=$(find app/target -path '*/x64/WebView2Loader.dll' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)   # its folder differs between Rust versions
+[ -n "$loader" ] || { echo "WebView2Loader.dll was not built"; exit 1; }
+mkdir -p build; cp "$loader" build/
 makensis -V2 "-DVER=$APP_VERSION" "-DSETUP=Newspaper-Reader-Setup.exe" installer.nsi          # 3. the installer
 ls -la Newspaper-Reader-Setup.exe
