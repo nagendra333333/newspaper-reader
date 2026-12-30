@@ -18,12 +18,13 @@ def press(pattern, t=40, must=True):
     end = time.time() + t
     while time.time() < end:
         for text, b, on in nodes():
-            if re.fullmatch(pattern, text) and on and b[2] > b[0]: sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'); time.sleep(1.2); print('pressed', text, flush=True); return True
+            if re.fullmatch(pattern, text) and on and b[2] > b[0]: sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'); time.sleep(1.2); print('pressed', text, flush=True); return text
         time.sleep(1)
     return fail(f'no "{pattern}"') if must else False
 adb('install', OLD); was = version(); sh(f'am start -W -n {APP}/reader.MainActivity'); time.sleep(6); press('More'); press(r'Check for updates.*'); time.sleep(4); shot('update-1'); press('Download')
 # the first time, Android asks for permission to install; the app carries on after that. Then Android's installer asks "Update"
-press('Open the setting|Allow from this source', 120); time.sleep(1.5); press('Allow from this source', 6, must=False); time.sleep(1); shot('update-2'); sh('input keyevent 4'); time.sleep(3); shot('update-3'); end = time.time() + 120
+if press('Open the setting|Allow from this source', 120) == 'Open the setting': time.sleep(1.5); press('Allow from this source')
+time.sleep(1); shot('update-2'); sh('input keyevent 4'); time.sleep(3); shot('update-3'); end = time.time() + 120
 while version() != NEW and time.time() < end: press('Update|UPDATE|Install|INSTALL', 5, must=False)
 if version() != NEW: fail('the new version was not installed')
 time.sleep(2); shot('update-5'); press('Open|OPEN', 15, must=False) or sh(f'am start -W -n {APP}/reader.MainActivity'); time.sleep(5); shot('update-6')
