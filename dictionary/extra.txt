@@ -1,0 +1,532 @@
+# Our own meanings, shown before WordNet's: small words it leaves out, new words, the business sense of common words,
+# and the short forms of Indian newspapers. word<TAB>kind|meaning|example<TAB>kind|...
+# ! at the start: leave WordNet's meanings out, because they would mislead.
+# Kinds: n noun, v verb, a adjective, r adverb, p preposition, c conjunction, o pronoun, d determiner, x helping verb, i interjection, b short form
+
+# --- small words ---
+!a	d|one; any one of a kind|a bank raised its rates
+!an	d|the form of “a” used before a vowel sound|an increase
+the	d|points to a particular person or thing that is already known|the minister said so
+!and	c|joins words or ideas; also|power and fuel
+!or	c|joins choices|cash or shares
+!but	c|brings in something different or unexpected|sales rose, but profit fell	p|except|everyone but him
+!nor	c|and not either|neither the bank nor the buyer spoke
+!if	c|on condition that|if rates fall, loans get cheaper	c|whether|he asked if it was true
+unless	c|except if|the strike will go on unless pay is raised
+although	c|even if it is true that; in spite of the fact that|although sales rose, profit fell
+!though	c|although; in spite of the fact that|though small, the firm is growing	r|however|it was costly, though
+albeit	c|although; used before a detail that weakens what was said|prices rose, albeit slowly
+whereas	c|while on the other hand|imports rose, whereas exports fell
+!while	c|during the time that|he read while waiting	c|although; whereas|while rents rose, wages did not	n|a period of time|for a while
+because	c|for the reason that|shares fell because profits were weak
+!since	c|from a time in the past until now|since 2015	c|because|since it was late, they left
+until	c|up to the time that|the offer is open until Friday	p|up to a time|until March
+!till	p|until; up to a time|till Monday	n|a drawer or machine for money in a shop
+once	c|as soon as|once approved, the plan starts at once
+whether	c|used to talk about two possibilities|it is unclear whether he will resign
+that	d|points to a person or thing|that decision	c|brings in what is said or thought|he said that prices would fall	o|which|the bank that failed
+this	d|points to something near or just mentioned|this year
+these	d|the plural of “this”|these rules
+those	d|the plural of “that”|those shares	o|the people who|those who applied late
+!than	c|used to compare two things|more than ₹500 crore
+!as	c|in the way that; while; because|as expected, rates were cut	p|in the role of|he works as a judge
+so that	c|in order that|he spoke slowly so that all could follow
+!of	p|belonging to or connected with|the price of oil
+!in	p|inside; during; into|in the city, in 2026
+!on	p|resting on; about; at the time of|a report on trade, on Monday
+!at	p|shows a place, time, price or rate|at 10 am, at ₹200 a share
+!to	p|towards; until; shows who receives something|from 5% to 6%	x|used before the basic form of a verb|to buy
+!for	p|meant to be used by; because of; during|a loan for farmers
+!by	p|shows who did something, or how, or by when|signed by the minister
+!from	p|shows where or when something starts|from April
+!with	p|together with; having; using|a firm with 500 workers
+without	p|not having; not doing|without permission
+!about	p|on the subject of|a story about tax	r|nearly; more or less|about 500 people
+!above	p|higher than; more than|above the limit
+!below	p|lower than; less than|below 4%
+!over	p|above; more than; during; about|over 10 years	a|finished|the war is over
+!under	p|below; less than; according to a law or plan|under the new Act
+!between	p|in the space or time that separates two things|between 5% and 6%
+among	p|in the middle of; included in a group|among the top five banks
+amongst	p|among; included in a group|amongst members
+amid	p|while something else is happening; in the middle of|shares fell amid fears of war
+amidst	p|amid; in the middle of|amidst protests
+!against	p|opposed to; touching; compared with|the rupee fell against the dollar
+during	p|through the whole of a time, or at some point in it|during the monsoon
+!despite	p|even though something is true; without being stopped by it|the match went on despite the rain
+!in spite of	p|despite; without being stopped by|in spite of the loss
+via	p|by way of; through|a flight via Dubai, paid via UPI
+upon	p|on; when something happens|upon request
+onto	p|to a place on|he stepped onto the stage
+into	p|to the inside of; to a new state|turned into cash
+!through	p|from one side to the other; by means of|sold through agents
+throughout	p|in every part of; during the whole of|throughout the country
+toward	p|in the direction of; for the purpose of|a step toward peace
+towards	p|in the direction of; for the purpose of|money towards relief work
+!within	p|inside; not beyond a limit of time or distance|within 30 days
+!beyond	p|further than; more than|beyond 2030
+!except	p|not including|all states except two
+!per	p|for each|₹90 per litre
+versus	p|against; compared with|India versus Australia
+!vide	p|as given in; by the authority of (used in notices)|vide order dated 5 May
+!notwithstanding	p|in spite of|notwithstanding the delay
+regarding	p|about|questions regarding the deal
+concerning	p|about|a law concerning land
+!owing to	p|because of|closed owing to rain
+!due to	p|because of|losses due to fraud
+!like	p|in the same way as; such as|cities like Chennai	v|to find pleasant|she likes tea
+!i	o|the person who is speaking or writing
+!you	o|the person or people being spoken to
+!he	o|the man or boy already mentioned
+she	o|the woman or girl already mentioned
+!it	o|the thing already mentioned
+!we	o|the speaker and others
+they	o|the people or things already mentioned
+me	o|the person who is speaking, when something is done to that person
+him	o|that man or boy, when something is done to him
+!her	o|that woman or girl; belonging to her
+!us	o|the speaker and others, when something is done to them
+them	o|those people or things, when something is done to them
+my	d|belonging to me
+your	d|belonging to you
+!his	d|belonging to him
+!its	d|belonging to it|the bank and its branches
+our	d|belonging to us
+their	d|belonging to them
+myself	o|me, used when I do something to or by myself
+yourself	o|you, used when you do something to or by yourself
+himself	o|him, used when he does something to or by himself
+herself	o|her, used when she does something to or by herself
+itself	o|it, used when a thing does something to or by itself
+ourselves	o|us, used when we do something to or by ourselves
+themselves	o|them, used when people do something to or by themselves
+who	o|which person; the person that|who won?
+whom	o|which person, when something is done to that person|the man whom police arrested
+whose	d|belonging to which person or thing|a firm whose shares fell
+which	o|what one of a group; that|the bill, which was passed
+whichever	o|any one that; no matter which|whichever is lower
+!what	o|asks for information; the thing that|what he said
+!whatever	o|anything that; no matter what|whatever the cost
+!whoever	o|any person who|whoever wins
+when	r|at what time; at the time that|when the market opens
+whenever	c|at any time that; every time that|whenever it rains
+where	r|in or to what place|where the plant will be built
+wherever	c|in or to any place|wherever possible
+!why	r|for what reason|why prices rise
+!how	r|in what way; to what degree|how the plan works
+!however	r|but; in spite of that|costs rose; however, profit held	r|no matter how|however small
+whereby	r|by which|a deal whereby both firms gain
+wherein	r|in which|a scheme wherein farmers get aid
+thereby	r|by doing that; as a result|cutting staff, thereby saving money
+therein	r|in that place or document|the terms therein
+thereof	r|of that; of the thing just mentioned|the Act and the rules thereof
+thereunder	r|under that law or rule|the Act and rules made thereunder
+hereinabove	r|earlier in this document
+hereinafter	r|from this point on in this document|the bank (hereinafter “the lender”)
+!hereby	r|by this statement or document|notice is hereby given
+!some	d|a number or amount that isn't exact|some banks
+!any	d|one or more, no matter which|any citizen
+!no	d|not any|no evidence	i|used to refuse or deny
+!all	d|every one of; the whole of|all states
+!each	d|every one, seen one by one|₹10 each
+!every	d|all, seen one by one|every year
+!both	d|the two together|both parties
+!either	d|one or the other of two|either side
+!neither	d|not one and not the other of two|neither company
+!such	d|of this or that kind|such cases
+!other	d|different from the one mentioned|other countries
+!another	d|one more; a different one|another loan
+!much	d|a large amount of|much money
+!many	d|a large number of|many people
+!more	d|a larger number or amount of|more jobs
+!most	d|nearly all; the largest number or amount of|most voters
+!few	d|not many|few buyers
+!several	d|more than two but not many|several firms
+someone	o|a person who isn't named|someone called the police
+somebody	o|a person who isn't named
+something	o|a thing that isn't named|something went wrong
+anyone	o|any person at all|anyone can apply
+anybody	o|any person at all
+anything	o|any thing at all
+everyone	o|every person|everyone agreed
+everybody	o|every person
+everything	o|all things
+!nothing	o|not any thing
+!none	o|not one; not any|none of the accused
+!nobody	o|no person
+else	r|other; besides|nobody else
+!can	x|is able to; is allowed to|the court can order it
+cannot	x|is not able to; is not allowed to|he cannot vote
+could	x|was able to; might|rates could fall
+!may	x|is possible; is allowed to|prices may rise
+!might	x|is possible, but less certain|it might rain
+!must	x|has to|firms must file by March
+shall	x|will; must (in laws and contracts)|the buyer shall pay
+should	x|ought to; is expected to|the board should decide soon
+!will	x|shows what is going to happen|the court will hear it on Monday	n|a legal paper that says who gets a person's things after death	n|the power to decide
+would	x|shows what was going to happen, or what might happen|he said he would resign
+!ought	x|should
+!be	v|to exist; joins a person or thing to a description|it will be costly
+!have	v|to own or hold; also helps to show a finished action|they have agreed
+!do	v|to carry out an action; also used in questions and with “not”|they do not agree
+!not	r|makes a word or sentence negative|not true
+!etc	r|and other things of the same kind|rice, wheat, etc
+!viz	r|namely; that is|two states, viz. Kerala and Goa
+!vs	b|versus; against|India vs Australia
+!eg	b|for example
+!ie	b|that is; in other words
+upto	p|up to; as far as (more often written “up to”)|upto ₹5 lakh
+!so	r|to such a degree; for that reason|so high; it rained, so play stopped
+!yet	r|until now|not yet paid	c|but; in spite of that|small yet strong
+
+# --- the sense that newspapers use most, put first ---
+bank	n|a business that keeps people's money safe and lends it|the bank raised its loan rates
+stock	n|a share in the ownership of a company|the stock rose 5%	n|goods kept ready for sale or use|coal stocks are low
+share	n|one of the equal parts into which a company's ownership is divided|he sold 100 shares	n|a part of something that belongs to one person or group|market share
+bond	n|a loan to a government or company that pays interest and is returned on a fixed date|10-year government bonds
+yield	n|the income that an investment gives, as a percentage of its price|the bond yield rose to 7%	n|the amount of a crop that is produced	v|to produce; to give way
+interest	n|money paid for the use of borrowed money|interest on a home loan	n|the wish to know more about something
+stake	n|a share in a business|it bought a 10% stake	n|something that can be won or lost
+equity	n|the ownership of a company through its shares|equity investors	n|fair and equal treatment
+margin	n|the difference between what something costs and what it sells for|profit margins narrowed	n|the amount by which something is won or lost
+rally	n|a strong rise in prices after a fall|a rally in bank stocks	n|a large public meeting to support a cause
+hike	n|an increase in a price, rate or wage|a rate hike	v|to raise a price or rate
+slump	n|a sudden large fall in prices, sales or activity|a slump in exports
+surge	n|a sudden large increase|a surge in demand	v|to increase suddenly and strongly
+curb	v|to control or limit something harmful|steps to curb inflation	n|a control or limit
+bull	n|a person who expects share prices to rise|bulls drove the market up
+bear	n|a person who expects share prices to fall|bears took control
+bench	n|a group of judges who hear a case together|a five-judge bench
+bill	n|a proposed law that parliament has not yet passed|the bill was passed in the Lok Sabha	n|a list of what must be paid
+act	n|a law that has been passed by parliament|the Companies Act
+house	n|a group of people who make laws, such as the Lok Sabha|the House was adjourned
+cabinet	n|the group of senior ministers who decide government policy|the Cabinet cleared the plan
+seat	n|a place in parliament or an assembly that is won in an election|the party won 40 seats
+poll	n|an election; the giving of votes|the state goes to the polls in May	n|a survey of what people think
+sanction	n|a penalty on a country, such as a ban on trade|US sanctions on oil	v|to give official approval|the loan was sanctioned
+strike	n|a time when workers refuse to work, as a protest	n|a sudden military attack
+plant	n|a factory or place where power is made|a steel plant	n|a living thing that grows in the earth
+deposit	n|money kept in a bank account|fixed deposits
+issue	n|an offer of new shares or bonds for sale|the issue opens on Monday	n|a subject or problem that people discuss
+float	v|to offer a company's shares or a tender to the public for the first time
+default	n|failure to pay a loan or debt on time|the firm is in default
+listing	n|the start of trading of a company's shares on a stock exchange|the listing is due in March
+quarter	n|a period of three months, used in business results|profit rose in the December quarter	n|one of four equal parts
+futures	n|agreements to buy or sell something at a fixed price on a later date
+options	n|contracts that give the right, but not the duty, to buy or sell at a fixed price
+sovereign	a|connected with a country's own government|sovereign debt
+liquidity	n|how easily money is available, or how easily something can be turned into cash|liquidity in the banking system
+exposure	n|the amount that a lender or investor could lose|the bank's exposure to the firm
+provision	n|money set aside for a likely loss|provisions for bad loans	n|a condition in a law
+holding	n|shares or property that a person or company owns
+offering	n|shares or bonds that are offered for sale
+tranche	n|one part of a large sum that is paid or sold in stages|the second tranche of the loan
+moratorium	n|a time during which payment or an activity is officially stopped
+haircut	n|the part of a loan that lenders agree to lose|banks took a 60% haircut	n|the cutting of a person's hair
+arrears	n|money that is owed and should already have been paid
+bourse	n|a stock exchange
+bellwether	n|something that shows how a whole group is likely to move
+bullish	a|expecting prices to rise; hopeful
+bearish	a|expecting prices to fall
+headwind	n|a difficulty that slows progress|global headwinds
+tailwind	n|something that helps progress
+outlay	n|money spent, or set aside to be spent, on something
+outgo	n|money that goes out; spending
+remittance	n|money that someone working away sends home
+data	n|facts and numbers|data released on Monday
+bail	n|money or a promise that lets an accused person stay free until the trial|he was granted bail
+custody	n|being kept by the police or a court|he is in judicial custody	n|the legal right to look after a child
+sitting	n|a meeting of a court or parliament
+session	n|a period when parliament or a court meets|the winter session
+adjourn	v|to stop a meeting or court case and continue it later|the hearing was adjourned
+quash	v|to say officially that an order is no longer valid|the high court quashed the order
+stay	n|a court order that stops something for a time|the court granted a stay	v|to remain
+petition	n|a formal written request to a court or authority|a petition in the Supreme Court
+interim	a|for the time being, until something final is decided|an interim order
+
+# --- newer words ---
+app	n|a computer program for a phone, tablet or computer|a banking app
+cyber	a|connected with computers and the internet|cyber crime
+cybersecurity	n|the protection of computers and data from attack and theft
+cyberattack	n|an attempt to damage or break into computers through the internet
+crypto	n|digital money, such as Bitcoin, that no central bank controls; short for cryptocurrency
+cryptocurrency	n|digital money, such as Bitcoin, that is kept safe by codes and that no central bank controls
+bitcoin	n|the first and best-known digital currency
+blockchain	n|a shared digital record of deals that is very hard to change
+fintech	n|technology used for money services such as payments and loans; a company that offers it
+startup	n|a new, usually small company that hopes to grow fast
+smartphone	n|a mobile phone that also works as a small computer
+chatbot	n|a computer program that talks with people in writing or speech
+agentic	a|(of AI) able to plan and carry out tasks by itself
+deepfake	n|a false picture, sound or video of a person, made with AI
+hyperscaler	n|a company that runs very large data centres and sells computing over the internet
+earbud	n|a very small earphone that fits inside the ear
+trackpad	n|the flat part of a laptop that you touch to move the pointer
+rollout	n|the introduction of a new product or service, step by step
+roadmap	n|a plan of the steps needed to reach a goal
+stakeholder	n|a person or group with an interest in how something turns out|talks with all stakeholders
+standalone	a|working or counted separately, not as part of a group|standalone net profit
+homebuyer	n|a person who is buying a house or flat
+payout	n|a sum of money that is paid, such as a dividend or an insurance claim
+capex	n|money a company spends on buildings, machines and other long-lasting things; short for capital expenditure
+opex	n|the daily running costs of a company; short for operating expenditure
+intraday	a|within a single day of trading|an intraday high
+demat	a|(of shares) kept in electronic form instead of on paper|a demat account
+repo	n|short for repurchase agreement: selling a bond and agreeing to buy it back later	n|short for repo rate
+repo rate	n|the interest rate at which the Reserve Bank of India lends to banks for a short time|the RBI cut the repo rate
+reverse repo rate	n|the interest rate that the Reserve Bank of India pays banks that park money with it
+basis point	n|one hundredth of one per cent, so 25 basis points is 0.25%
+bps	b|basis points; 100 bps is 1%
+balance sheet	n|a statement of what a company owns and what it owes on a certain day
+net worth	n|what a person or company owns, minus what they owe
+market capitalisation	n|the total value of all of a company's shares
+market cap	n|the total value of all of a company's shares; short for market capitalisation
+mutual fund	n|a pool of money from many people that experts invest in shares, bonds or other things
+fiscal deficit	n|how much more a government spends in a year than it earns, not counting what it borrows
+current account deficit	n|the amount by which a country pays other countries more than it receives from them, for goods, services and transfers
+non-performing asset	n|a loan on which the borrower has stopped paying, usually for more than 90 days
+anchor investor	n|a large investor who buys shares just before a public offer opens
+private equity	n|money invested in companies whose shares are not sold on a stock exchange
+venture capital	n|money invested in new companies that may grow fast but are risky
+green energy	n|energy from sources such as sun and wind that do little harm
+concessional	a|given at a lower price or easier terms than usual|a concessional loan
+contractualisation	n|replacing permanent jobs with contract work
+sectoral	a|connected with one part of the economy|sectoral indices
+annualised	a|worked out for a full year from a shorter period
+redressal	n|putting right a wrong or complaint|grievance redressal
+affordability	n|how easily people can pay for something
+aspirational	a|wanting or showing a better way of life|aspirational buyers
+entrepreneurship	n|the starting and running of new businesses
+cashless	a|done without notes and coins|cashless payment
+microfinance	n|small loans and money services for poor people
+policymaker	n|a person who helps decide government or company plans
+underserved	a|not getting enough services|underserved villages
+artisanal	a|made by hand in a traditional way
+immersive	a|making you feel you are inside a scene or story
+foundational	a|forming the base on which other things are built
+viewership	n|the people who watch a programme, or their number
+pushback	n|strong opposition to a plan
+ceasefire	n|an agreement to stop fighting
+helpline	n|a phone number that gives help or advice
+login	n|the act of entering a name and password to use a computer or website
+standoff	n|a situation in which neither side will give way
+geopolitical	a|connected with politics between countries
+delist	v|to remove a company's shares from a stock exchange
+disburse	v|to pay out money from a fund
+deleverage	v|to reduce debt
+onboard	v|to bring in a new worker or customer
+upskill	v|to teach or learn new skills for work
+decarbonise	v|to cut the carbon dioxide that an activity gives off
+menu	n|a list of the dishes that a restaurant offers
+
+# --- words of Indian newspapers ---
+lakh	n|one hundred thousand (1,00,000)|₹5 lakh
+crore	n|ten million (1,00,00,000), or 100 lakh|₹500 crore
+kharif	a|(of crops) sown with the monsoon rains and harvested in autumn, such as rice and cotton
+rabi	a|(of crops) sown in winter and harvested in spring, such as wheat and mustard
+foodgrain	n|grain grown for food, such as rice and wheat
+mandi	n|a market where farmers sell their crops
+panchayat	n|the elected council of a village
+taluk	n|a part of a district, with its own offices
+tehsil	n|a part of a district, with its own offices
+patta	n|an official paper that shows who owns a piece of land
+nodal	a|chosen to lead and connect the work of others|the nodal agency
+crackdown	n|strong official action against something|a crackdown on fraud
+chargesheet	n|a formal police document that lists the crimes a person is accused of
+lathi	n|a long heavy stick used by the police
+bandh	n|a day when shops and work are stopped as a protest
+dharna	n|a peaceful protest in which people sit in one place
+basmati	n|a kind of long rice with a pleasant smell
+paan	n|a betel leaf with nuts and spices, for chewing
+bhajan	n|a Hindu song of prayer
+godman	n|a person who claims holy powers and has followers
+scam	n|a dishonest plan to get money
+dearness allowance	n|extra pay that makes up for rising prices
+Lok Sabha	n|the lower house of India's parliament, whose members are elected directly
+Rajya Sabha	n|the upper house of India's parliament, whose members are mostly chosen by the states
+Vidhan Sabha	n|the elected assembly of an Indian state
+Sensex	n|a number that shows how the shares of 30 large companies on the BSE are doing
+Nifty	n|a number that shows how the shares of 50 large companies on the NSE are doing
+Aadhaar	n|the 12-digit identity number given to residents of India
+Covid	n|an illness caused by a coronavirus that spread around the world from 2020
+
+# --- short forms ---
+AI	b|artificial intelligence: computers doing things that normally need human thought
+IT	b|information technology: the use of computers to store and send information
+US	b|the United States of America
+UK	b|the United Kingdom
+EU	b|the European Union, a group of European countries that work together
+UAE	b|the United Arab Emirates
+UN	b|the United Nations
+WTO	b|World Trade Organization
+IMF	b|International Monetary Fund
+FY	b|financial year; in India it runs from April to March, so FY27 ends in March 2027
+CY	b|calendar year, from January to December
+RBI	b|Reserve Bank of India, the country's central bank
+SEBI	b|Securities and Exchange Board of India, which controls the share market
+UPI	b|Unified Payments Interface, India's system for instant payments by phone
+NPCI	b|National Payments Corporation of India, which runs UPI and RuPay
+BSE	b|the Mumbai stock exchange once called the Bombay Stock Exchange
+NSE	b|National Stock Exchange of India
+NSDL	b|National Securities Depository Limited, which keeps shares in electronic form
+IPO	b|initial public offering: the first sale of a company's shares to the public
+QIB	b|qualified institutional buyer: a large investor such as a bank or mutual fund
+QIP	b|qualified institutional placement: a sale of new shares to large investors only
+OFS	b|offer for sale: existing owners sell their shares to the public
+RHP	b|red herring prospectus: the document that describes a company before its public offer
+DRHP	b|draft red herring prospectus: the first version of the document for a public offer
+ASBA	b|Applications Supported by Blocked Amount: money for a share offer stays in your account until you get shares
+BRLM	b|book running lead manager: the bank that manages a public offer
+AGM	b|annual general meeting of a company's shareholders
+EGM	b|extraordinary general meeting of a company's shareholders
+CSR	b|corporate social responsibility: what companies spend on helping society
+ESG	b|environmental, social and governance: ways to judge how responsible a company is
+CEO	b|chief executive officer: the person who runs a company
+CFO	b|chief financial officer: the person in charge of a company's money
+COO	b|chief operating officer: the person in charge of a company's daily work
+MD	b|managing director; also Doctor of Medicine
+GST	b|Goods and Services Tax
+TDS	b|tax deducted at source: tax taken out before money is paid to you
+ITR	b|income tax return
+PAN	b|Permanent Account Number, used for tax in India
+CBDT	b|Central Board of Direct Taxes
+CBIC	b|Central Board of Indirect Taxes and Customs
+MCA	b|Ministry of Corporate Affairs
+GDP	b|gross domestic product: the value of everything a country makes and does in a year
+GVA	b|gross value added: the value of goods and services made, minus what was used to make them
+CPI	b|consumer price index: shows how prices for ordinary buyers change
+WPI	b|wholesale price index: shows how prices of goods sold in bulk change
+PMI	b|purchasing managers' index: above 50 means that business is growing
+MPC	b|Monetary Policy Committee of the RBI, which sets interest rates
+CRR	b|cash reserve ratio: the share of deposits that banks must keep with the RBI
+SLR	b|statutory liquidity ratio: the share of deposits that banks must keep in cash, gold or government bonds
+NIM	b|net interest margin: the difference between the interest a bank earns and pays
+NPA	b|non-performing asset: a loan on which the borrower has stopped paying
+NBFC	b|non-banking financial company: it lends money but isn't a bank
+SFB	b|small finance bank
+MSME	b|micro, small and medium enterprises
+SME	b|small and medium-sized enterprise
+LLP	b|limited liability partnership
+FDI	b|foreign direct investment
+FII	b|foreign institutional investor
+FPI	b|foreign portfolio investor
+DII	b|domestic institutional investor
+PE	b|private equity
+VC	b|venture capital
+AUM	b|assets under management: the money that a fund looks after
+SIP	b|systematic investment plan: a fixed sum put into a mutual fund at regular times
+ETF	b|exchange-traded fund: a fund whose units are bought and sold like shares
+EPS	b|earnings per share
+P/E	b|price-to-earnings ratio: the share price divided by the earnings per share
+EBITDA	b|earnings before interest, taxes, depreciation and amortisation
+ROE	b|return on equity
+YoY	b|year on year: compared with the same time last year
+QoQ	b|quarter on quarter: compared with the three months before
+EMI	b|equated monthly instalment: the fixed amount paid on a loan each month
+FD	b|fixed deposit: money kept in a bank for a fixed time
+EPF	b|Employees' Provident Fund
+IBC	b|Insolvency and Bankruptcy Code, the law for companies that can't pay their debts
+NCLT	b|National Company Law Tribunal
+NCLAT	b|National Company Law Appellate Tribunal
+SARFAESI	b|the 2002 law that lets banks take and sell property when a loan isn't repaid
+IEPF	b|Investor Education and Protection Fund, which holds dividends and shares nobody has claimed
+EMD	b|earnest money deposit: money paid to show that a bid is serious
+MDR	b|merchant discount rate: the fee a shop pays on a card payment
+FTA	b|free trade agreement
+PLI	b|production-linked incentive: a government reward for making more goods in India
+PSU	b|public sector undertaking: a company owned mainly by the government
+PSB	b|public sector bank
+OMC	b|oil marketing company
+GCC	b|global capability centre: an office in India that does work for a foreign parent company; also the Gulf Cooperation Council
+FMCG	b|fast-moving consumer goods, such as soap, tea and biscuits
+EV	b|electric vehicle
+PV	b|passenger vehicle; in solar power, photovoltaic
+CV	b|commercial vehicle, such as a truck or bus; also a list of a person's jobs and studies
+SUV	b|sport utility vehicle, a large car for rough roads
+LPG	b|liquefied petroleum gas, used for cooking
+LNG	b|liquefied natural gas
+CNG	b|compressed natural gas
+ATF	b|aviation turbine fuel, used by aeroplanes
+PM	b|prime minister; with a time, after midday
+CM	b|chief minister, the head of an Indian state's government
+MP	b|member of parliament
+MLA	b|Member of the Legislative Assembly of a state
+BJP	b|Bharatiya Janata Party, an Indian political party
+AAP	b|Aam Aadmi Party, an Indian political party
+ED	b|Enforcement Directorate, which investigates money crimes in India
+CBI	b|Central Bureau of Investigation
+CAG	b|Comptroller and Auditor General of India
+ISRO	b|Indian Space Research Organisation
+FIR	b|first information report: the first record of a crime made by the police
+PIL	b|public interest litigation: a court case brought for the good of the public
+NGO	b|non-governmental organisation: a group that does public good and isn't part of the government
+PTI	b|Press Trust of India, a news agency
+ANI	b|Asian News International, a news agency
+ID	b|identity document
+QR	b|quick response: a square code that a phone can read
+GI	b|geographical indication: a mark for goods from a certain place, such as Darjeeling tea
+IP	b|intellectual property: ideas and designs that belong to someone
+IFSC	b|International Financial Services Centre; also the code that identifies an Indian bank branch
+UDS	b|undivided share: a flat owner's part of the land under the building
+DP	b|depository participant: the broker or bank that holds your electronic shares
+ODI	b|One Day International, a kind of cricket match; also overseas direct investment
+IPL	b|Indian Premier League, a cricket competition
+MoU	b|memorandum of understanding: a written agreement before a full contract
+R&D	b|research and development
+B2B	b|business to business
+HR	b|human resources: the part of a company that deals with its workers
+VIP	b|very important person
+CEA	b|chief economic adviser to the government; also the Central Electricity Authority
+MSP	b|minimum support price: the lowest price at which the government buys a crop from farmers
+OBC	b|Other Backward Classes, an official group in India
+EWS	b|Economically Weaker Section, an official group in India
+UPSC	b|Union Public Service Commission, which holds the exams for top government jobs
+NEET	b|National Eligibility cum Entrance Test, for studying medicine in India
+RTI	b|Right to Information
+RERA	b|Real Estate (Regulation and Development) Act, and the state bodies that apply it
+
+# --- a few more, found missing in real papers ---
+govt	b|government
+cess	n|an extra tax collected for one particular purpose|a health cess
+divestment	n|the sale of shares or a business that one owns
+disinvestment	n|the sale by a government of its shares in companies
+downtrend	n|a time when prices or numbers keep falling
+uptrend	n|a time when prices or numbers keep rising
+heatwave	n|a period of unusually hot weather
+airstrike	n|an attack by military aircraft
+barcode	n|a set of printed lines on goods that a machine can read
+selfie	n|a photo that you take of yourself, usually with a phone
+offline	a|not connected to the internet
+online	a|done or found on the internet
+e-commerce	n|buying and selling over the internet
+ecommerce	n|buying and selling over the internet
+hyperinflation	n|a very fast rise in prices that is out of control
+transformative	a|causing a great change
+storytelling	n|the telling of stories
+homestay	n|a stay in a local family's home instead of a hotel
+geospatial	a|connected with maps and places|geospatial data
+hydro	n|power made from moving water; short for hydroelectric power
+deeptech	n|new companies built on advanced science or engineering
+chipmaking	n|the making of computer chips
+underperformance	n|doing less well than expected or than others
+outperform	v|to do better than others
+incentivise	v|to encourage someone by offering a reward
+mehendi	n|henna patterns painted on the hands and feet
+two-wheeler	n|a motorcycle or scooter
+three-wheeler	n|an auto-rickshaw or other vehicle with three wheels
+!years	>year n
+!days	>day n
+!hours	>hour n
+others	o|other people or things|some won, others lost
+ours	o|the one that belongs to us
+yours	o|the one that belongs to you
+theirs	o|the one that belongs to them
+renewables	n|sources of energy that don't run out, such as sun and wind
+corporate	a|connected with large companies|corporate tax	n|a large company
+curated	a|carefully chosen and arranged|a curated list
+skilling	n|teaching people skills for work
+thereon	r|on the thing just mentioned|tax and the interest thereon
+hereunder	r|below, or under this document
+scrip	n|a share or other paper that is traded on a stock exchange
+non-performing	a|(of a loan) not being repaid on time
+goods	n|things that are made to be sold|imported goods
