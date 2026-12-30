@@ -154,6 +154,8 @@ final class Bridge {
                 return update.progress();
             case "update/progress":
                 return update.progress();
+            case "update/allow":
+                return update.allow();
             case "update/install":
                 return update.install();
             default:

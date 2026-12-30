@@ -87,13 +87,16 @@ final class Update {
         return error == null ? o : o.put("error", error);
     }
 
+    /** the switch in Android's settings that lets this app install its updates; the page explains it first */
+    JSONObject allow() throws JSONException {
+        app.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())));
+        return new JSONObject().put("ok", true);
+    }
+
     /** Android asks the reader to confirm. The first time it also has to allow this app to install updates. */
     synchronized JSONObject install() throws JSONException {
         if (ready == null) return Bridge.fail("disk");
-        if (!app.getPackageManager().canRequestPackageInstalls()) {
-            app.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())));
-            return Bridge.fail("allow");
-        }
+        if (!app.getPackageManager().canRequestPackageInstalls()) return Bridge.fail("allow");
         app.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Shared.uri(ready), "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
         return new JSONObject().put("started", true);
     }

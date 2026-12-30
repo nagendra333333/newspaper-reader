@@ -134,6 +134,28 @@ jobs:
           PY
           gh release create "v$VERSION" "$SETUP" latest.json "$APK" latest-android.json --target "$GITHUB_SHA" --title "Newspaper Reader $VERSION" --notes-file notes.md --latest
 
+  try-update-android:
+    name: Update from the version before, on Android
+    needs: [build, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the version before and press its update button
+        run: |
+          # the newest older release that has the Android app
+          for t in $(gh api "repos/$GH_REPO/releases?per_page=15" --jq '.[]|select(.tag_name != "v'$VERSION'")|select(any(.assets[]; .name == "'$APK'"))|.tag_name' | head -1); do gh release download "$t" --pattern "$APK" --output before.apk; done
+          [ -f before.apk ] || { echo "this is the first Android release"; exit 0; }
+          tests/emulator.sh 36 python3 tests/android-update.py before.apk "$VERSION"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-update-pictures
+          path: shots
+          retention-days: 14
+
   try-update:
     name: Update from the version before
     needs: [build, release]
