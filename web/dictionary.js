@@ -19,17 +19,17 @@
     const found = Words.words(w, lang ? ['en', lang] : ['en']); remember(w, found.length); out.push(say(w, 'en'));
     const p = near.after ? Words.phrase(near.before, w, near.after, lang ? ['en', lang] : ['en']) : ''; if (p) out.push(put(el('p'), 'In this sentence: ', again(p, p, 'chip')));
     if (!found.length) out.push(el('p', 'No meaning was found for “' + w + '”.' + (/^\p{Lu}/u.test(w) ? ' It may be a name.' : /^[a-z]{1,4}$/.test(w) ? ' It may be part of a longer word.' : '')));
-    if (found.length) {      // the second language comes first: one word there often says it all
+    if (found.length) {      // English first, then the second language
+      out.push(el('h3', 'English')); let room = lang ? 2 : 3; for (const f of found.slice(0, 3)) { out.push(...english(f, w, found.length > 1, room)); room = lang ? 1 : 3; }
       if (lang) { const got = found.map(f => [f, Words.other(lang, f.word, w)]).filter(g => g[1].length); const h = el('h3', langName(lang) + ' · ' + LANG.find(l => l[0] === lang)[2]), first = got[0]?.[1][0].meaning.split(/[,;]/)[0]; if (first && NR.canSay?.(lang)) { const b = btn(null, () => NR.sayWord(first, lang), 'quiet'); b.append(icon()); b.setAttribute('aria-label', 'Hear “' + first + '” in ' + langName(lang)); b.title = 'Hear it in ' + langName(lang); h.append(b); } out.push(h); if (!got.length) out.push(el('p', 'There is no ' + langName(lang) + ' meaning for this word.')); for (const [f, S] of got.slice(0, 2)) out.push(...own2(S, lang, got.length > 1 ? f : null)); }
-      out.push(el('h3', 'English')); for (const f of found.slice(0, 3)) out.push(...english(f, w, found.length > 1));
     }
     if (!lang) out.push(chooser(() => host.look(raw, near)));
     out.push(put(el('p'), Object.assign(btn('Find “' + w + '” in my papers', () => { close(); if ($('dlg').open) $('dlg').close(); NR.panel('find'); $('q').value = w; NR.search(); }), { className: 'quiet' }))); host.replaceChildren(...out.filter(Boolean)); host.scrollTop = 0;
   }
-  function english(f, w, named) {
+  function english(f, w, named, room) {      // room: how many meanings to show before “More meanings”
     const S = Words.fit(Words.read('en', f.word)?.senses || [], w), out = [], list = el('ol'); if (f.note) out.push(el('p', f.note.replace('“' + f.word + '”', '“' + (S[0]?.word || f.word) + '”') + '.')); else if (named && f.word !== w.toLowerCase()) out.push(el('p', f.word)); let kind = ''; if (!S.length) return out;
     const items = S.map(s => { const li = el('li'); if (s.kind !== kind) li.append(el('em', (KIND[s.kind] || s.kind) + '  ')); kind = s.kind; li.append(s.meaning); if (s.example) li.append(el('div', '“' + s.example + '”', 'ex')); if (s.like) li.append(el('div', 'Similar: ' + s.like, 'ex')); return li; });
-    list.append(...items.slice(0, 3)); out.push(list); if (items.length > 3) out.push(Object.assign(btn('More meanings', e => { list.append(...items.slice(3)); e.target.remove(); }), { className: 'quiet' })); return out;
+    list.append(...items.slice(0, room)); out.push(list); if (items.length > room) out.push(Object.assign(btn('More meanings', e => { list.append(...items.slice(room)); e.target.remove(); }), { className: 'quiet' })); return out;
   }
   function own2(S, lang, f) {
     const out = []; if (f) out.push(el('p', f.word, 'sub')); for (const s of S.slice(0, 5)) { const p = el('p'); if (s.kind) p.append(el('em', s.kind + '  ')); const o = el('span', s.meaning, 'own'); o.lang = lang; if (lang === 'ur') o.dir = 'rtl'; p.append(o); if (s.example) p.append(el('em', '  ' + s.example)); out.push(p); }
