@@ -1,6 +1,7 @@
 Newspaper Reader includes these free, open-source parts.
 
 PDF.js (Mozilla), Tesseract OCR and its English language data (Google), Leptonica via tesseract.js-core: Apache License 2.0 (Leptonica: BSD 2-clause).
+Extra languages, only if you download them: Tesseract language data (Google): Apache License 2.0.
 Wry, Tao and the Rust crates they use: MIT or Apache License 2.0.
 WebView2 Loader: Copyright (C) Microsoft Corporation, WebView2 SDK licence (BSD 3-clause).
 Fonts: SIL Open Font License 1.1.

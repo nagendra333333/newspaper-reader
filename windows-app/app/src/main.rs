@@ -1,9 +1,12 @@
 // Newspaper Reader for Windows.
 // A window that shows the reader's own files (built into this program) with the
-// Microsoft Edge WebView2 engine that comes with Windows. The page itself cannot reach the internet;
-// only the "Check for updates" button does, through update.rs.
+// Microsoft Edge WebView2 engine that comes with Windows. The page itself cannot reach the internet.
+// This program does it only when asked: "Check for updates" (update.rs) and "Download" for a language (lang.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
+mod files;
+mod lang;
 mod net;
 mod update;
 
@@ -52,6 +55,18 @@ fn kind(path: &str) -> &'static str {
 
 fn percent(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// "a%20b" -> "a b"
+fn unpercent(s: &str) -> String {
+    let (b, mut out, mut i) = (s.as_bytes(), Vec::new(), 0);
+    while i < b.len() {
+        match (b[i], b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok())) {
+            (b'%', Some(v)) => { out.push(v); i += 3 }
+            (c, _) => { out.push(c); i += 1 }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// the PDF this program was started with, handed over once
@@ -150,6 +165,7 @@ fn main() {
     let mut context = WebContext::new(Some(data_folder()));
     let waiting = Mutex::new(start);
     let updater = Updater::default();
+    let local = ai::Local::default();
     let quit = Mutex::new(quit);
     let view = WebViewBuilder::new_with_web_context(&mut context)
         .with_asynchronous_custom_protocol("reader".into(), move |_, q: Request<Vec<u8>>, answer| {
@@ -171,6 +187,38 @@ fn main() {
                     if started {
                         let _ = quit.lock().unwrap().send_event(Say::Quit);
                     }
+                }
+                // clippings and backups
+                ("POST", "files/save") => {
+                    let head = |k: &str| q.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                    answer.respond(json(files::save(&unpercent(&head("x-name")), head("x-over") == "1", q.body())));
+                }
+                ("POST", "files/open") => answer.respond(json(files::open())),
+                (_, "storage") => {
+                    std::thread::spawn(move || answer.respond(json(files::storage())));
+                }
+                // an AI model on this computer
+                ("POST", what) if what.starts_with("ai/") => {
+                    let (what, local) = (what[3..].to_string(), local.clone());
+                    let v = serde_json::from_slice(q.body()).unwrap_or_default();
+                    std::thread::spawn(move || {
+                        answer.respond(json(match what.as_str() {
+                            "models" => local.models(&v),
+                            "start" => local.start(&v),
+                            "stop" => local.stop(),
+                            _ => local.progress(),
+                        }))
+                    });
+                }
+                // an extra language for page photos
+                (_, name) if name.starts_with("lang/") => {
+                    let code = name[5..].to_string();
+                    std::thread::spawn(move || {
+                        answer.respond(match lang::get(&code) {
+                            Ok(b) => make(200, "application/octet-stream", b),
+                            Err(e) => make(502, "text/plain", e.as_bytes().to_vec()),
+                        })
+                    });
                 }
                 (_, name) => answer.respond(file(name)),
             }

@@ -146,7 +146,7 @@ Section "Uninstall"
   Delete "$DESKTOP\${NAME}.lnk"
   DeleteRegKey HKCU "${KEY}"
   DeleteRegKey HKCU "${APPKEY}"
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also remove your last opened paper, reading progress and text settings?" /SD IDNO IDNO keep
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also remove your kept papers, bookmarks, clippings list and settings?$\r$\n$\r$\nFiles in Documents\Newspaper Clippings always stay." /SD IDNO IDNO keep
     RMDir /r "$LOCALAPPDATA\NewspaperReader"
   keep:
 SectionEnd
