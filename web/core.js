@@ -5,7 +5,7 @@ const Core = (() => {
   const med = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
   const ovl = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
   const inside = (b, p, t = 3) => b.x0 >= p.x0 - t && b.x1 <= p.x1 + t && b.y0 >= p.y0 - t && b.y1 <= p.y1 + t;
-  const END = /[.?!…]["'”’)\]]*$|[:;]$/;
+  const END = /[.?!…।]["'”’)\]]*$|[:;]$/;
   const mul = (a, b) => [a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1], a[0]*b[2]+a[2]*b[3], a[1]*b[2]+a[3]*b[3], a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5]];
   const box = (m, x0, y0, x1, y1) => { const X = [], Y = []; for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { X.push(m[0]*x+m[2]*y+m[4]); Y.push(m[1]*x+m[3]*y+m[5]); } return { x0: Math.min(...X), y0: Math.min(...Y), x1: Math.max(...X), y1: Math.max(...Y) }; };
 
@@ -187,7 +187,7 @@ const Core = (() => {
       for (const l of lines) if (l !== d && l.x0 >= d.x1 - 4 && l.x0 - d.x1 < S * 1.6 && fit(l) && l.base > d.base - d.size && l.base < d.base + 3) { l.x0 = d.x0; l.wrap = true; }
     }
     const L = lines.filter(l => !used.has(l));
-    const isHead = l => l.size >= S * 1.42 && /[A-Za-z]{2}/.test(l.s);
+    const isHead = l => l.size >= S * 1.42 && /[A-Za-z]{2}|[\u0900-\u0dff]{2}/.test(l.s);
     const group = (ls, gapK, same) => {
       ls = [...ls].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0); const B = [];
       for (const l of ls) {
@@ -223,6 +223,23 @@ const Core = (() => {
   const DONE = s => END.test(s) || CREDIT.test(s) || SIGNED.test(s) || TURN.test(s.slice(-40));
   const STAT = /^[₹$~<>+-]?\s?\d[\d.,–-]*\s?(?:%|mt|gw|mw|kg|days?|crore|cr|lakh|lakh crore|trn|trillion|mn|bn|million|billion|years?|months?|hours?|per cent|times|x)?$/i;
   const CAPS = s => s === s.toUpperCase() && /[A-Z]{3}/.test(s);
+
+  // columns, left to right
+  function flow(L, S) {
+    const w = b => b.x1 - b.x0;
+    const span = L.find(b => { const u = L.filter(q => q !== b && q.x0 >= b.x0 - S && q.x1 <= b.x1 + S && w(q) < w(b) * .62); return u.some(p => u.some(q => p.x1 < q.x0)) && !L.some(q => q !== b && ovl(q.y0, q.y1, b.y0, b.y1) > S && ovl(q.x0, q.x1, b.x0, b.x1) > S); });
+    if (span) { const up = L.filter(q => q !== span && q.y1 <= span.y0 + S), dn = L.filter(q => q !== span && !up.includes(q)); return [...flow(up, S), span, ...flow(dn, S)]; }
+    const C = []; for (const b of [...L].sort((a, b) => w(b) - w(a))) { const c = C.find(c => ovl(c.x0, c.x1, b.x0, b.x1) > w(b) * .55); if (c) c.b.push(b); else C.push({ x0: b.x0, x1: b.x1, b: [b] }); }
+    C.sort((a, b) => a.x0 - b.x0); return C.flatMap(c => c.b.sort((a, b) => a.y0 - b.y0));
+  }
+  // "Turn to page 6" and "from page 1"
+  function turns(s) {
+    const all = [...s.seq, ...s.notes, ...s.by].map(b => b.text);
+    s.turn = null; s.from = null;
+    if (s.goto) { s.turn = s.goto.n; s.turnName = s.goto.t; }
+    for (const t of all) { const m = t.match(TURN); if (m && /turn|continued|contd/i.test(m[0])) s.turn = +(m[1] || m[2]); const f = t.match(FROM); if (f) s.from = +f[1]; }
+    if (!s.from) { const f = (s.kicker || '').match(FROM); if (f) s.from = +f[1]; }
+  }
 
   function stories(P) {
     const { S, lines, heads: H0, rest } = analyse(P), W = P.W, H = P.H;
@@ -451,12 +468,7 @@ const Core = (() => {
       if (T.reduce((n, b) => n + b.n, 0) < 120) continue;
       { const tk = T.flatMap(b => b.text.split(/\s+/)), dg = tk.filter(t => /^[-+(₹$]*[\d.,/%KkHL()-]*\d[\d.,/%KkHL()-]*$/.test(t)).length; if (dg > tk.length * .45) continue; }      // price tables
       // columns, left to right
-      const order = L => {
-        const span = L.find(b => { const u = L.filter(q => q !== b && q.x0 >= b.x0 - S && q.x1 <= b.x1 + S && w(q) < w(b) * .62); return u.some(p => u.some(q => p.x1 < q.x0)) && !L.some(q => q !== b && ovl(q.y0, q.y1, b.y0, b.y1) > S && ovl(q.x0, q.x1, b.x0, b.x1) > S); });
-        if (span) { const up = L.filter(q => q !== span && q.y1 <= span.y0 + S), dn = L.filter(q => q !== span && !up.includes(q)); return [...order(up), span, ...order(dn)]; }
-        const C = []; for (const b of [...L].sort((a, b) => w(b) - w(a))) { const c = C.find(c => ovl(c.x0, c.x1, b.x0, b.x1) > w(b) * .55); if (c) c.b.push(b); else C.push({ x0: b.x0, x1: b.x1, b: [b] }); }
-        C.sort((a, b) => a.x0 - b.x0); return C.flatMap(c => c.b.sort((a, b) => a.y0 - b.y0));
-      };
+      const order = L => flow(L, S);
       const seq = order(T);
       T.sort((a, b) => w(b) - w(a)); const C = [];
       for (const b of T) { const c = C.find(c => ovl(c.x0, c.x1, b.x0, b.x1) > w(b) * .55); if (c) c.b.push(b); else C.push({ x0: b.x0, x1: b.x1, b: [b] }); }
@@ -471,13 +483,7 @@ const Core = (() => {
     out.sort((a, b) => Math.abs(a.head.y0 - b.head.y0) < H * .06 ? a.head.x0 - b.head.x0 : a.head.y0 - b.head.y0);
     const words = {}; for (const b of [...rest, ...H0]) b.lines.forEach((l, i) => { const t = l.s.split(' '); if (i && /-$/.test(b.lines[i - 1].s)) t.shift(); if (/-$/.test(l.s)) t.pop(); for (const q of t) { const k = key(q); if (k.length > 1) words[k] = (words[k] || 0) + 1; } });
     const folio = lines.filter(l => l.y1 < H * .075 && /^\d{1,3}$/.test(l.s) && l.size > S * 1.5).map(l => +l.s)[0] || lines.filter(running).map(l => +l.s.match(SECT)[1])[0] || null;
-    for (const s of out) {
-      const all = [...s.seq, ...s.notes, ...s.by].map(b => b.text);
-      s.turn = null; s.from = null;
-      if (s.goto) { s.turn = s.goto.n; s.turnName = s.goto.t; }
-      for (const t of all) { const m = t.match(TURN); if (m && /turn|continued|contd/i.test(m[0])) s.turn = +(m[1] || m[2]); const f = t.match(FROM); if (f) s.from = +f[1]; }
-      if (!s.from) { const f = (s.kicker || '').match(FROM); if (f) s.from = +f[1]; }
-    }
+    out.forEach(turns);
     return { list: out, lost, S, top, lines, words, folio, W, H };
   }
 
@@ -492,6 +498,7 @@ const Core = (() => {
     if (/\u00ad$/.test(a) || words[x + y]) return head + b;
     if (words[x + '-' + y] || /^[\p{Lu}\p{N}₹$]/u.test(b) || /\p{N}$/u.test(head) || TAIL.test(y)) return a + b;
     if (x.includes('-') && (words[x.split('-').pop() + y] || (!words[y] && (!words[x.split('-').pop()] || x.split('-').pop().length < 4)))) return head + b;
+    if (/^(able|ible|ments?|tions?|sions?|ness|ships?|fully?|ings?|ities|ity|ally|ances?|ences?|wards?)$/.test(y) && !x.includes('-')) return head + b;
     if (x.includes('-') || (x.length > 3 && y.length > 3 && words[x] && words[y])) return a + b;
     return head + b;
   }
@@ -525,7 +532,7 @@ const Core = (() => {
     }
     const by = (s.photo ? s.by.filter(b => { const t = b.text; return t.split(' ').length < 9 && !/\d{3}|%|₹|[,(]$/.test(t.replace(/\b20\d\d\b/g, '')) && !(b.lines[0].bold && /[a-z]{4,}.*[a-z]{4,}.*[a-z]{4,}/.test(t) && !/^[A-Z]/.test(t)); }) : s.by).map(b => clean(flat(b, words))).filter(t => !FROM.test(t) && /[A-Za-z]{2}/.test(t)).map(t => t.replace(/\S+@\S+\s*/g, '').trim()).filter(Boolean);
     while (paras.length > 1 && paras[0].h && CAPS(paras[0].t) && paras[0].t.split(' ').length < 4 && !/[?:.]/.test(paras[0].t)) by.push(paras.shift().t);
-    const title = clean(s.head.lines.length && !s.head.name && s.title === s.head.text ? flat(s.head, words) : s.title);
+    const title = s.head.none && paras[0] ? opening(paras[0].t) : clean(s.head.lines.length && !s.head.name && s.title === s.head.text ? flat(s.head, words) : s.title);
     const deck = s.head.extra && s.deck ? clean(s.head.extra.map(d => flat(d, words)).join(' ')) : '';
     return { title, deck, kicker: s.kicker, by: by.join(', ').replace(/&, /g, '& ').replace(/,,/g, ','), paras, notes };
   }
@@ -536,9 +543,9 @@ const Core = (() => {
     const hints = (a, b) => { const A = [...wordsOf(a)].filter(w => w.length > 2).map(w => w.slice(0, 5)), B = [...wordsOf(b)].map(w => w.slice(0, 5)); return A.length > 1 && A.every(w => B.includes(w)); };
     const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
     for (const a of pages) for (const s of a.list) {
-      if (!s.turn || s.next) continue; const here = a.folio || 1; let best = null; const name = s.turnName ? plain(s.turnName) : '';
+      if (!s.turn || s.next || s.noNext) continue; const here = a.folio || 1; let best = null; const name = s.turnName ? plain(s.turnName) : '';
       for (const b of pages) if (b !== a && (b.folio === s.turn || (!pages.some(q => q.folio === s.turn) && b.n === s.turn))) for (const q of b.list) {
-        if (q.prev || q === s) continue; const like = same(s.title, q.title); if (like > .59) { if (!best || 3 + like > best.sc) best = { sc: 3 + like, q, b }; continue; }
+        if (q.prev || q.noPrev || q === s || ring(s, q)) continue; const like = same(s.title, q.title); if (like > .59) { if (!best || 3 + like > best.sc) best = { sc: 3 + like, q, b }; continue; }
         if (name && ([q.title, q.kicker].some(t => t && plain(t).startsWith(name)) || hints(s.turnName, q.title + ' ' + q.kicker))) { best = { sc: 9, q, b }; continue; }
         if (!(q.from || /^[a-z]/.test(q.seq[0].text))) continue;
         const A = bag(s), B = bag(q); let k = 0; for (const w of A) if (B.has(w)) k++; const sc = k / Math.sqrt(Math.min(A.size, B.size) || 1) + (q.from === here ? .5 : 0);
@@ -547,9 +554,9 @@ const Core = (() => {
       if (best) { s.next = best.q; best.q.prev = s; }
     }
     for (const b of pages) for (const q of b.list) {   // the "from page 1" half whose first half lost its marker
-      if (!q.from || q.prev) continue; const B = bag(q); let best = null;
+      if (!q.from || q.prev || q.noPrev) continue; const B = bag(q); let best = null;
       for (const a of pages) if (a !== b && (a.folio === q.from || (q.from === 1 && !a.folio && a.n < b.n))) for (const s of a.list) {
-        if (s.next || DONE(s.seq[s.seq.length - 1].text) && !s.turn) continue; const A = bag(s); let k = 0; for (const w of A) if (B.has(w)) k++; const sc = k / Math.sqrt(Math.min(A.size, B.size) || 1);
+        if (s.next || s.noNext || ring(s, q) || DONE(s.seq[s.seq.length - 1].text) && !s.turn) continue; const A = bag(s); let k = 0; for (const w of A) if (B.has(w)) k++; const sc = k / Math.sqrt(Math.min(A.size, B.size) || 1);
         if (k > 2 && (!best || sc > best.sc)) best = { sc, s };
       }
       if (best) { best.s.next = q; q.prev = best.s; }
@@ -565,6 +572,112 @@ const Core = (() => {
     }
     c.words = c.paras.reduce((n, p) => n + p.t.split(' ').length, 0); return c;
   }
+  const ring = (s, q) => { for (let x = q; x; x = x.next) if (x === s) return true; return false; };      // would joining q to s go round in a circle?
+
+  /* ---------- 6. corrections: stories the reader drew, resized, merged or split ---------- */
+  const shapes = s => [[s.head, 1], ...(s.head.extra || []).map(b => [b, 0]), ...s.by.map(b => [b, 0]), ...s.seq.map(b => [b, 0]), ...s.notes.filter(b => b.x0 != null).map(b => [b, 0])].filter(([b]) => b.x1 > b.x0);
+  const join = bs => bs.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }), { x0: 1e9, y0: 1e9, x1: 0, y1: 0 });
+  const boxOf = s => join(shapes(s).map(([b]) => b));
+  const area = b => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0);
+  const like = (a, b) => { const i = ovl(a.x0, a.x1, b.x0, b.x1) * ovl(a.y0, a.y1, b.y0, b.y1); return i / (area(a) + area(b) - i || 1); };      // 1 = the same box
+  const midIn = (b, r) => { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2; return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1; };
+  const taken = (b, m) => midIn(b, m.clip) && m.rects.some(r => midIn(b, r));
+  const reset = b => { const q = { ...b, text: b.lines.map(l => l.s).join(' ') }; q.n = q.text.length; if (b.lines.length) Object.assign(q, join(b.lines)); return q; };
+  const opening = t => { const w = t.split(' '); return w.length > 9 ? w.slice(0, 9).join(' ') + '…' : t; };
+
+  // m = { rects, clip }: the words whose middle is in one of the rects and inside the clip
+  function build(P, m) {
+    const Q = { ...P, items: P.items.filter(i => taken(i, m)) }, total = Q.items.reduce((n, i) => n + i.s.trim().length, 0); if (!total) return null;
+    const count = s => shapes(s).reduce((n, [b]) => n + (b.text || '').length, 0);
+    let L = []; try { L = stories(Q).list; } catch (e) { }
+    const sub = b => ({ ...b, lines: b.lines.map(l => ({ ...l, sub: true })) });
+    let s;
+    if (L.length && L.reduce((n, q) => n + count(q), 0) > total * .8) {      // the finder can split these words itself: put its parts back together
+      const most = Math.max(...L.map(q => q.size)), i = L.findIndex(q => q.size > most * .8); s = L[i];
+      const rest = L.filter(q => q !== s), top = rest.filter(q => q.head.y1 < s.head.y0 && ovl(q.head.x0, q.head.x1, s.head.x0, s.head.x1) > 0);
+      s = { ...s, seq: [...s.seq, ...[...top, ...rest.filter(q => !top.includes(q))].flatMap(q => [...(q.head.lines.length ? [sub(q.head)] : []), ...q.seq])], notes: [...s.notes, ...rest.flatMap(q => q.notes)] };
+    } else {
+      const A = analyse(Q), S = A.S, all = [...A.rest, ...A.heads]; if (!all.length) return null;
+      const most = Math.max(0, ...A.heads.map(h => h.size)), head = A.heads.filter(h => h.size > most * .8).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)[0];
+      const seq = flow(all.filter(b => b !== head).map(b => A.heads.includes(b) ? sub(b) : b), S), b0 = seq[0] || head;
+      const h = head || { x0: b0.x0, x1: b0.x0, y0: b0.y0, y1: b0.y0, lines: [], text: opening(b0.text), size: S, none: true };
+      s = { head: h, title: h.text, deck: '', kicker: '', size: h.size, by: [], cols: [], seq: seq.length ? seq : [{ ...head, lines: head.lines }], notes: [], S, main: S, photo: !!P.scan };
+    }
+    turns(s); s.made = m; return s;
+  }
+  /* the page's stories after the corrections kept for this paper: fix = { made: [m], gone: [box] } */
+  function correct(R, fix) {
+    const auto = R.auto = R.auto || R.list, made = fix?.made || [], gone = fix?.gone || []; if (!R.P) return R.list;
+    const kept = [];
+    for (const s of auto) {
+      s.next = s.prev = null; const box = boxOf(s); if (gone.some(g => like(g, box) > .8)) continue;
+      if (!made.some(m => shapes(s).some(([b]) => (b.lines || []).some(l => taken(l, m))))) { kept.push(s); continue; }
+      const cut = bs => bs.map(b => b.lines ? reset({ ...b, lines: b.lines.filter(l => !made.some(m => taken(l, m))) }) : b).filter(b => !b.lines || b.lines.length);
+      const seq = cut(s.seq), left = seq.reduce((n, b) => n + b.n, 0), was = s.seq.reduce((n, b) => n + b.n, 0); if (!seq.length || left < Math.max(120, was * .25)) continue;      // its words now belong to a corrected story
+      const [head] = cut([s.head]), lost = !head && s.head.lines.length, x = seq[0];
+      const h = lost ? { x0: x.x0, x1: x.x0, y0: x.y0, y1: x.y0, lines: [], text: opening(x.text), size: s.size, none: true } : { ...s.head, ...(head || {}), extra: s.head.extra && cut(s.head.extra) };
+      kept.push({ ...s, head: h, title: lost ? h.text : s.title === s.head.text ? h.text : s.title, deck: s.head.extra ? s.deck : lost ? '' : s.deck, seq, by: cut(s.by), notes: cut(s.notes) });
+    }
+    const out = [...kept, ...made.map(m => build(R.P, m)).filter(Boolean)], H = R.P.H;
+    out.sort((a, b) => Math.abs(a.head.y0 - b.head.y0) < H * .06 ? a.head.x0 - b.head.x0 : a.head.y0 - b.head.y0);
+    for (const s of out) s.page = R.n; return R.list = out;
+  }
+  const seek = (pages, at) => { let best = null, k = .45; for (const s of pages.find(R => R?.n === at.n)?.list || []) { const q = like(boxOf(s), at.box); if (q > k) { k = q; best = s; } } return best; };
+  /* join the parts of every story again: the reader's own links first, then what the paper itself says */
+  function relink(pages, fix) {
+    pages = pages.filter(Boolean); for (const R of pages) for (const s of R.list) { s.next = s.prev = null; s.noNext = s.noPrev = s.byHand = false; }
+    for (const c of fix?.cuts || []) { const a = seek(pages, c.a), b = seek(pages, c.b); if (a) a.noNext = true; if (b) b.noPrev = true; }
+    for (const c of fix?.links || []) { const a = seek(pages, c.a), b = seek(pages, c.b); if (a && b && a !== b && !a.next && !b.prev && !ring(a, b)) { a.next = b; b.prev = a; a.byHand = true; } }
+    link(pages);
+  }
+
+  /* ---------- 7. words the photo reader wasn't sure of ---------- */
+  // gives, for each paragraph, { index of the word: how sure in % }
+  function unsure(s, paras, pageOf) {
+    const F = []; let any = false; while (s.prev) s = s.prev;
+    for (let q = s; q; q = q.next) {
+      const low = pageOf(q.page)?.low || [];
+      for (const b of q.seq) for (const l of b.lines) {
+        const tk = l.s.split(' ').map(t => ({ t, c: 0 }));
+        for (const w of low) { const x = (w.x0 + w.x1) / 2, y = (w.y0 + w.y1) / 2; if (x < l.x0 - 1 || x > l.x1 + 1 || y < l.y0 - 1 || y > l.y1 + 1) continue; const k = tk.find(t => !t.c && t.t === w.s) || tk.find(t => !t.c && w.s.length > 1 && t.t.includes(w.s)); if (k) { k.c = w.c; any = true; } }
+        F.push(...tk);
+      }
+    }
+    if (!any) return []; let j = 0;
+    return paras.map(p => {
+      const out = {}; p.t.split(' ').forEach((t, i) => {
+        for (let k = j; k < Math.min(F.length, j + 30); k++) {
+          const f = F[k], bare = f.t.replace(/-$/, ''), two = f.t !== t && bare.length > 1 && t.startsWith(bare) && F[k + 1] && t.endsWith(F[k + 1].t.slice(-3));
+          if (f.t !== t && !two) continue; const c = two ? Math.min(f.c || 101, F[k + 1].c || 101) % 101 : f.c; if (c) out[i] = c; j = k + (two ? 2 : 1); return;
+        }
+      }); return out;
+    });
+  }
+
+  /* ---------- 8. what kind of page is it, and which day's paper? ---------- */
+  const KINDS = [
+    ['Classifieds', /\b(classifieds?|tenders?|public notices?|matrimonials?|obituar(?:y|ies)|situations? vacant)\b/i, /\b(e-?tender|e-?auction|auction|undersigned|hereby|notice inviting|public notice|authori[sz]ed officer|sealed bids?|borrower|secured creditor|sarfaesi|corrigendum|bidders?|possession notice|earnest money)\b/gi],
+    ['Editorial', /\b(opinions?|editorials?|edit ?page|op-?ed|comment(?:ary)?|perspectives?|views?|think|letters to the editor|columns?)\b/i, null],
+    ['Sports', /\b(sports?|cricket|football|the game)\b/i, /\b(cricket|wickets?|innings|batters?|bowlers?|test match|odi|t20|ipl|goals?|midfielder|striker|coach|tournament|semi-?finals?|grand slam|premier league|olympics?|badminton|tennis|hockey|quarter-?finals?)\b/gi],
+    ['Business', /\b(business|econom(?:y|ics)|markets?|money|compan(?:y|ies)|corporate|financ(?:e|ial)|banking|commodit(?:y|ies)|industry|invest(?:ing|ment|or)s?|stocks?|start-?ups?|mint money|personal finance)\b/i, /\b(crore|shares?|sensex|nifty|rbi|sebi|investors?|profit|revenue|ipo|fiscal|inflation|gdp|equity|bonds?|stocks?|quarter|market)\b/gi]];
+  function section(R, first) {
+    if (first) return 'Front'; if (!R?.P) return 'Other';
+    const H = R.P.H, head = R.P.items.filter(i => i.y1 < H * .085 && i.s.trim().length < 40).map(i => i.s).join(' '), body = R.P.items.filter(i => i.y1 >= H * .085).map(i => i.s).join(' '), n = body.split(/\s+/).length || 1;
+    const hits = re => re ? (body.match(re) || []).length / n * 1000 : 0, [cl, , sp, bu] = KINDS;
+    if (n > 200 && hits(cl[2]) > 7) return 'Classifieds';
+    for (const [name, top] of KINDS) if (top.test(head)) return name;
+    if (n > 200 && hits(sp[2]) > 9 && hits(sp[2]) > hits(bu[2])) return 'Sports'; if (n > 200 && hits(bu[2]) > 11) return 'Business';
+    return R.list.length ? 'News' : 'Other';
+  }
+  const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function dated(t) {                       // "30_12_2026", "20261210", "30 Dec 2026", "December 30, 2026" -> "2026-12-30"
+    const ok = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; return y > 1900 && y < 2100 && m > 0 && m < 13 && d > 0 && d < 32 ? y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; }, mon = m => MON.indexOf(m.slice(0, 3).toLowerCase()) + 1;
+    const all = [
+      [/(?<!\d)(20\d\d)[-_. /]?([01]\d)[-_. /]?([0-3]\d)(?!\d)/, m => ok(m[1], m[2], m[3])], [/(?<!\d)([0-3]?\d)[-_. /]([01]?\d)[-_. /]((?:20)?\d\d)(?!\d)/, m => ok(m[3], m[2], m[1])], [/(?<!\d)([0-3]\d)([01]\d)(20\d\d)(?!\d)/, m => ok(m[3], m[2], m[1])],
+      [/(?<!\d)([0-3]?\d)(?:st|nd|rd|th)?[-_., ]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-_., ]*(20\d\d)/i, m => ok(m[3], mon(m[2]), m[1])], [/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-_., ]+([0-3]?\d)(?:st|nd|rd|th)?[-_., ]+(20\d\d)/i, m => ok(m[3], mon(m[1]), m[2])]];
+    for (const [re, f] of all) { const m = t.match(re), d = m && f(m); if (d) return d; } return '';
+  }
+
   /* any rectangle the reader drags over */
   function region(P, r, words) {
     const hit = i => (i.x0 + i.x1) / 2 > r.x0 && (i.x0 + i.x1) / 2 < r.x1 && (i.y0 + i.y1) / 2 > r.y0 && (i.y0 + i.y1) / 2 < r.y1;
@@ -581,6 +694,6 @@ const Core = (() => {
     const c = compose({ head: big || { lines: [], text: 'Selected area' }, title: big ? big.text : 'Selected area', deck: '', kicker: '', seq, notes: [], by: [], main: A.S }, words);
     c.pages = []; c.words = c.paras.reduce((n, p) => n + p.t.split(' ').length, 0); return c;
   }
-  return { read, photo, region, toLines, analyse, stories, compose, link, full, glue, ovl, inside, END, DONE, TURN, FROM, CAPS, med };
+  return { shapes, boxOf, like, build, correct, relink, seek, unsure, section, dated, read, photo, region, toLines, analyse, stories, compose, link, full, glue, ovl, inside, END, DONE, TURN, FROM, CAPS, med };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
