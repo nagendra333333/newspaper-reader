@@ -1,0 +1,6 @@
+# Fixed on purpose. Rust 1.100 with the mingw linker of Ubuntu 24.04 makes a program that crashes as it starts on Windows.
+# Before changing it, check that the "test" job passes on a branch.
+[toolchain]
+channel = "1.97.1"
+profile = "minimal"
+targets = ["x86_64-pc-windows-gnu"]

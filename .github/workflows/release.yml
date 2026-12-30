@@ -33,8 +33,7 @@ jobs:
         run: echo "version=$(cat windows-app/VERSION).${{ github.run_number }}" | tee -a "$GITHUB_OUTPUT"
       - name: Get the build tools
         run: |
-          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu
-          rustup default stable
+          (cd windows-app/app && rustup toolchain install && rustc --version)      # the version in rust-toolchain.toml
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends gcc-mingw-w64-x86-64 nsis
       - name: Build the installer
         env:
