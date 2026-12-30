@@ -2,7 +2,7 @@
 if (self.APP) {
   const make = (t, x, id) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (id) n.id = id; return n; };
   const css = make('style', `
-#upd{white-space:nowrap}@media(max-width:1180px){.doc #upd{display:none}}
+#upd{white-space:nowrap}#upd b{font-weight:400;display:none}@media(max-width:1180px){.doc #upd b{display:inline}.doc #upd i{display:none}}#upd i{font-style:normal}
 #ud{width:min(480px,92vw);height:fit-content;max-height:86vh;margin:auto;border-radius:14px}
 #ud form{padding:24px 26px;display:grid;gap:14px;overflow:auto}
 #ud h2{font:600 24px/1.2 "Source Serif 4",Georgia,serif;margin:0}#ud p{margin:0;font-size:17px}
@@ -11,7 +11,8 @@ if (self.APP) {
 #ud .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}`);
   document.head.append(css);
 
-  const open = make('button', 'Check for updates', 'upd'), box = make('dialog', null, 'ud'), form = make('form'), h = make('h2', 'Check for updates', 'uh'), p = make('p'), h3 = make('h3', 'What changed'), ul = make('ul'), bar = make('progress'), row = make('div'), yes = make('button', 'Download and install'), no = make('button', 'Close');
+  const open = make('button', null, 'upd'), box = make('dialog', null, 'ud'), form = make('form'), h = make('h2', 'Check for updates', 'uh'), p = make('p'), h3 = make('h3', 'What changed'), ul = make('ul'), bar = make('progress'), row = make('div'), yes = make('button', 'Download and install'), no = make('button', 'Close');
+  open.append(make('i', 'Check for updates'), make('b', 'Updates')); open.setAttribute('aria-label', 'Check for updates');      // the short name is for small windows
   box.setAttribute('aria-labelledby', 'uh'); p.setAttribute('role', 'status'); bar.setAttribute('aria-label', 'Download'); row.className = 'row'; yes.className = 'main'; yes.type = no.type = 'button';
   row.append(no, yes); form.append(h, p, h3, ul, bar, row); box.append(form); document.body.append(box); document.querySelector('header').append(open);
 
