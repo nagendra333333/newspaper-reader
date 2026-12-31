@@ -8,7 +8,7 @@
     <string name="old_button">Open the Play Store</string>
     <color name="surface">#fbfcf8</color>
     <color name="ink">#161816</color>
-    <color name="icon_back">#161816</color>
+    <color name="icon_back">#fbf4e4</color>
     <bool name="light">true</bool>
     <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
