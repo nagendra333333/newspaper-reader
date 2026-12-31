@@ -105,6 +105,7 @@ const Core = (() => {
       if (/[a-z][\u0000-\u0008\u000e-\u001f][a-z]/.test(s)) s = s.replace(/([a-z])[\u0000-\u0008\u000e-\u001f](?=[a-z])/g, '$1ti');      // the joined "ti" of some fonts
       if (/[\u0000-\u0008\u000e-\u001f]/.test(s)) s = s.replace(/[\u0000-\u0008\u000e-\u001f]+/g, '▶');
       if ((s.match(/▶/g) || []).length > 2 || /^[^\p{L}\p{N}]*▶[^\p{L}\p{N}]*$/u.test(s) && s.trim().length > 3) s = ' ';      // a symbol font nobody can read
+      if (s.includes('Ï')) s = s.replace(/fÏ(?=[a-z])/g, 'ffi');      // "ofÏcials", in some fonts
       if (/ic|ia/.test(s)) s = s.replace(/\b([Oo])(?=ic(?:e|es|er|ers|ial|ials|ially)\b)|\b([Dd]i)(?=icult)|\b((?:[Cc]oe|[Ii]ne|[Ee]))(?=icien[ct])|\b((?:[Ii]n)?[Ss]u)(?=icien[ct])|\b([Tt]ra)(?=ic\b)|\b([Aa])(?=iliat)/g, m => m + 'ff');
       if (rs) s = s.replace(/▶(?=\d{1,3}(?:,\d|\.\d|\d{2}))/g, '₹');
       i.s = s;
@@ -168,12 +169,35 @@ const Core = (() => {
       l.s = l.s.replace(/\s+/g, ' ').replace(/(^| )([b-hj-z]) ([a-z])(?= |$)/g, (m, p, q, r, at) => !at && q === 'n' && r === 'a' ? m : p + q + r).replace(/ ([,.;:?!])/g, '$1').trim();
     }
     const once = []; for (const l of out) if (l.s && !once.some(o => o.s === l.s && Math.abs(o.x0 - l.x0) < l.size * .25 && Math.abs(o.base - l.base) < l.size * .25)) once.push(l);
-    return once;
+    return P.scan ? once : spread(P, once);
+  }
+  // a line stretched to the width of its column, with wide gaps between the words, is still one line: its column shows how far it goes
+  function spread(P, L) {
+    const full = L.filter(l => l.s.length > 18 && l.size < 14 && l.x1 - l.x0 > l.size * 7), row = {}, gone = new Set();
+    // where several lines end and several others start, two columns meet
+    const near = (a, b) => b !== a && Math.abs(b.base - a.base) < a.size * 6 && Math.abs(b.size - a.size) < 1, meet = (a, b) => L.filter(l => near(a, l) && Math.abs(l.x1 - a.x1) < 1.5).length > 1 && L.filter(l => near(a, l) && Math.abs(l.x0 - b.x0) < 1.5).length > 1;
+    for (const l of L) (row[Math.round(l.base)] = row[Math.round(l.base)] || []).push(l);
+    for (const k in row) {
+      const all = [...row[k], ...(row[+k + 1] || [])].filter(l => !gone.has(l) && l.size < 14).sort((a, b) => a.x0 - b.x0); if (all.length < 2) continue;
+      for (let i = 0; i < all.length; i++) {
+        const a = all[i]; if (gone.has(a) || a.s.length > 60) continue;
+        const run = [a]; for (let j = i + 1; j < all.length; j++) { const z = run.at(-1), b = all[j]; if (gone.has(b) || b.x0 < z.x1 - 1 || Math.abs(b.size - a.size) > .3 || Math.abs(b.base - a.base) > 1) continue; if (b.x0 - z.x1 > a.size * 4 || P.vr.some(r => r.x0 > z.x1 - 1 && r.x1 < b.x0 + 1 && r.y0 < b.base && r.y1 > b.base - b.size * .5) || meet(z, b)) break; run.push(b); }
+        for (let n = run.length; n > 1; n--) {
+          const x1 = run[n - 1].x1, gap = run.slice(1, n).map((b, i) => b.x0 - run[i].x1); if (Math.max(...gap) > Math.max(a.size * 1.3, Math.min(...gap) * 2.2)) continue;
+          if (!full.some(f => f !== a && Math.abs(f.size - a.size) < .3 && Math.abs(f.base - a.base) < a.size * 5 && Math.abs(f.base - a.base) > 2 && a.x0 - f.x0 > -2 && a.x0 - f.x0 < a.size * 2 && Math.abs(f.x1 - x1) < 2.5)) continue;
+          for (const b of run.slice(1, n)) { a.s += ' ' + b.s; a.x1 = b.x1; a.tx = b.x1; a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); a.parts.push(...b.parts); gone.add(b); }
+          break;
+        }
+      }
+    }
+    return L.filter(l => !gone.has(l));
   }
 
   /* ---------- 3. lines -> blocks ---------- */
   function analyse(P) {
     const lines = toLines(P), chars = {};
+    // the line under an underlined headline or name (often a link) does not divide anything
+    P.hr = P.hr.filter(r => { const l = r.t <= 2.2 && lines.find(l => r.y0 > l.base - 1 && r.y0 < l.base + l.size * .3 && Math.abs(r.x0 - l.x0) < 2.5 && Math.abs(r.x1 - l.x1) < 2.5); if (l) l.under = true; return !l; });
     for (const l of lines) if (l.size >= 7 && l.size <= 13.5 && l.s.length > 12) { const k = l.size.toFixed(1); chars[k] = (chars[k] || 0) + l.s.length; }
     const S = +(Object.entries(chars).sort((a, b) => b[1] - a[1])[0] || [9])[0];
     // drop caps
@@ -181,10 +205,10 @@ const Core = (() => {
     for (const d of lines) {
       if (d.s.length > 2 || d.size < S * 1.9 || !/[A-Za-z]$/.test(d.s)) continue;
       const fit = l => l.size > S * .85 && l.size < S * 1.45;
-      const t = lines.filter(l => l !== d && fit(l) && l.x0 >= d.x1 - 4 && l.x0 - d.x1 < S * 1.6 && l.base > d.base - d.size && l.base < d.base + 3).sort((a, b) => a.base - b.base)[0];
+      const t = lines.filter(l => l !== d && fit(l) && l.x0 >= d.x1 - 4 && l.x0 - d.x1 < S * 1.6 && l.base > d.base - d.size * .8 && l.base < d.base + 3).sort((a, b) => a.base - b.base)[0];
       if (!t) continue;
       t.s = d.s + (t.lead && /[AIO]$/.test(d.s) ? ' ' : '') + t.s; t.drop = true; t.x0 = d.x0; used.add(d);
-      for (const l of lines) if (l !== d && l.x0 >= d.x1 - 4 && l.x0 - d.x1 < S * 1.6 && fit(l) && l.base > d.base - d.size && l.base < d.base + 3) { l.x0 = d.x0; l.wrap = true; }
+      for (const l of lines) if (l !== d && l.x0 >= d.x1 - 4 && l.x0 - d.x1 < S * 1.6 && fit(l) && l.base > d.base - d.size * .8 && l.base < d.base + 3) { l.x0 = d.x0; l.wrap = true; }
     }
     const L = lines.filter(l => !used.has(l));
     const isHead = l => l.size >= S * 1.42 && /[A-Za-z]{2}|[\u0900-\u0dff]{2}/.test(l.s);
@@ -208,8 +232,8 @@ const Core = (() => {
       }
       return B;
     };
-    const heads = group(L.filter(isHead), 1.35, (z, l) => Math.abs(z.size - l.size) < z.size * .12);
-    const rest = group(L.filter(l => !isHead(l)), 1.75, (z, l, b) => Math.abs(z.size - l.size) < .35 && Math.max(l.x1, b.x1) - Math.min(l.x0, b.x0) < Math.max(b.x1 - b.x0, l.x1 - l.x0) * 1.5);
+    const heads = group(L.filter(isHead), 1.35, (z, l) => Math.abs(z.size - l.size) < z.size * .12 && !(z.font !== l.font && CAPS(z.s) && !CAPS(l.s) && /[a-z]/.test(l.s)));      // "NEWS IN NUMBERS" stands above a headline, it is not its first line
+    const rest = group(L.filter(l => !isHead(l)), 1.75, (z, l, b) => !(z.under && l.under) && Math.abs(z.size - l.size) < .35 && Math.max(l.x1, b.x1) - Math.min(l.x0, b.x0) < Math.max(b.x1 - b.x0, l.x1 - l.x0) * 1.5);
     return { S, lines: L, heads, rest };
   }
 
@@ -251,10 +275,18 @@ const Core = (() => {
     const SECT = /^(?:[A-Z][A-Za-z&’' ]{2,24}\s)?(\d{1,3})(?:\s[A-Z][A-Za-z&’' ]{2,24})?$/, running = l => l.y1 < H * .07 && l.size > S * 1.5 && SECT.test(l.s);
     let heads = H0.filter(live).filter(b => !(b.lines.length === 1 && running(b.lines[0]))), R = rest.filter(live);
     const SIGN = /^(?!.*(?:FROM|CONT|TURN|SEE)\b)[^A-Za-z]*(?:[A-Z][A-Z &]{2,16}[^A-Za-z]*)?P[Aa][CGcg][Ee]\s?\d{1,2}$/;      // "ECONOMY | Page 2"
-    heads = heads.filter(h => !SIGN.test(h.text)); if (P.scan) R = R.filter(b => !(b.lines.length < 2 && SIGN.test(b.text)));
+    heads = heads.filter(h => !SIGN.test(h.text) && !/^(?:https?:\/\/|www\.)?[\w-]+(?:\.[\w-]+)*\.(?:com|in|org|net)\W*$/i.test(h.text)); if (P.scan) R = R.filter(b => !(b.lines.length < 2 && SIGN.test(b.text)));
     heads = heads.filter(h => !(h.text.split(' ').length < 2 && (h.size > S * 6 && h.y1 < H * .115 && (P.scan || !/[!]$/.test(h.text)) || h.y1 < H * .045 && CAPS(h.text)) && !/[.?]$/.test(h.text)));
+    // "Yan Yujie and Hou Liqiang report", set larger than the text: the writers of the story, not a story of its own
+    const NAMED = /^(?:By )?[A-Z][\p{L}.’'-]*(?: [A-Z][\p{L}.’'-]*){1,3}(?:(?:,| and| &) [A-Z][\p{L}.’'-]*(?: [A-Z][\p{L}.’'-]*){0,3})* (?:reports?|writes?)$/u;
+    heads = heads.filter(h => { if (h.size > S * 2.2 || !NAMED.test(h.text)) return true; h.wrote = true; h.n = h.text.length; R.push(h); return false; });
     // a big number in a chart is not a headline
     heads = heads.filter(h => { if (!STAT.test(h.text)) return true; h.lines && R.push(h); h.stat = true; return false; });
+    for (const h of R) if (h.size > S * 2 && h.lines.length < 2 && STAT.test(h.text)) {         // a big number set into the first lines of a text, like a first letter: "331 | As many as 331 workers..."
+      const t = R.find(b => b !== h && b.lines.length > 2 && Math.abs(b.y0 - h.y0) < S && Math.abs(b.x0 - h.x0) < 3 && b.lines[0].x0 > h.x1 - 2 && b.lines[0].x0 - h.x1 < S * 1.6 && b.lines.some(l => l.x0 < h.x0 + 3));
+      if (t) { t.lines[0].s = h.text + (/^[a-z]/.test(t.lines[0].s) ? ' ' : ' · ') + t.lines[0].s; h.gone = true; }
+    }
+    R = R.filter(b => !b.gone);
     for (const b of R) {                     // "Legal process, P 16": where the story goes on
       const l = b.lines[b.lines.length - 1], m = l.s.match(GOTO); if (!m || !(l.bold || b.lines.length === 1 || l.font !== b.lines[0].font)) continue;
       b.goto = { t: m[1], n: +m[2] }; if (b.lines.length > 1) { b.lines.pop(); b.y1 = b.lines[b.lines.length - 1].y1; b.text = b.lines.map(q => q.s).join(' '); b.n = b.text.length; } else b.only = true;
@@ -271,6 +303,17 @@ const Core = (() => {
       }
       return true;
     });
+    // ... also when several lines in a row have words in italics or bold, which then look like a narrow column of their own
+    R = R.filter(b => {
+      if (b.lines.length < 2 || b.lines.length > 30) return true;
+      for (const c of cols) {
+        if (c === b || c.lines.length < b.lines.length + 2 || b.x0 < c.x0 - 2 || b.x1 > c.x1 + 2 || w(b) > w(c) * .7) continue;
+        const to = b.lines.map(l => c.lines.find(z => Math.abs(z.base - l.base) < 1.5 && Math.abs(z.size - l.size) < .4 && (l.x0 > z.x1 - 1 && l.x0 - z.x1 < S * 3 || z.x0 > l.x1 - 1 && z.x0 - l.x1 < S * 3)));
+        if (to.some(z => !z)) continue;
+        b.lines.forEach((l, i) => { const q = to[i]; q.s = q.x0 < l.x0 ? q.s + ' ' + l.s : l.s + ' ' + q.s; q.x0 = Math.min(q.x0, l.x0); q.x1 = Math.max(q.x1, l.x1); }); return false;
+      }
+      return true;
+    });
     for (const b of R) { b.text = b.lines.map(l => l.s).join(' '); b.n = b.text.length; }
     const isBody = b => (Math.abs(b.size - S) < .36 && b.n > 3) || (b.lines.length >= 4 && b.size >= S * .78 && b.size <= S * 1.15 && b.n > 90) || (b.lines.length >= 5 && b.size > S && b.size < S * 1.42 && b.n > 260);
     let body = R.filter(isBody);
@@ -279,12 +322,15 @@ const Core = (() => {
     const panelOf = b => panels.filter(p => cx(b) > p.x0 && cx(b) < p.x1 && cy(b) > p.y0 && cy(b) < p.y1 && ovl(b.y0, b.y1, p.y0, p.y1) > (b.y1 - b.y0) * .6 && ovl(b.x0, b.x1, p.x0, p.x1) > w(b) * .6).sort((a, c) => (w(a) * (a.y1 - a.y0)) - (w(c) * (c.y1 - c.y0)))[0] || null;
     const near = (h, list, below) => list.filter(b => ovl(h.x0, h.x1, b.x0, b.x1) > Math.min(w(h), w(b)) * .6 && (below ? b.y0 >= h.y1 - S * .6 : b.y1 <= h.y0 + S * .6));
 
-    // small bold titles of news briefs (same size as the text)
+    // small bold titles of news briefs (same size as the text). In an interview the same name answers again and again
+    const says = {}; for (const b of R) { const m = b.text.match(/^([A-Z][A-Za-z .]{2,22}): /); if (m) says[m[1]] = (says[m[1]] || 0) + 1; }
+    for (const k in says) if (says[k] < 3 || k === k.toUpperCase() || !k.includes(' ') && ![...heads, ...R].some(b => b.text.split(' ').length < 5 && b.text.endsWith(' ' + k) && /^[A-Z][^@,:|\d]+$/.test(b.text))) delete says[k];      // a place, not a person with a first name
     for (const b of R) {
       if (!b.lines[0].bold || b.lines.length > 5 || b.n > 130 || b.n < 8 || CAPS(b.text) || /[?.:]$/.test(b.text) || b.size < S * .85 || /@|\b(bureau|TNN|agencies|PTI|correspondent)\b/i.test(b.text)) continue;
       if (b.text.split(' ').length < 5 || /^(?:[A-Z][\w.’'-]*|and|&|,|\s)+$/.test(b.text) && /,| and | & /.test(b.text)) { const o = [...heads, ...R].filter(q => q !== b && ovl(q.x0, q.x1, b.x0, b.x1) > w(b) * .5 && q.y1 <= b.y0 + S * .6).sort((x, y) => y.y1 - x.y1)[0]; if (o && (o.size > S * 1.12 || heads.includes(o))) continue; }
       const nx = near(b, R, true).filter(q => q !== b).sort((x, y) => x.y0 - y.y0)[0];
-      if (nx && nx.y0 - b.y1 < S * 14 && /^[A-Z][A-Za-z .]{2,22}: /.test(nx.text)) { b.minor = true; heads.push(b); }
+      if (nx && b.size > S * 1.22 && nx.y0 - b.y1 < S * 1.6 && Math.abs(nx.x0 - b.x0) < 3 && Math.abs(nx.size - S) > .3 && nx.size < S * 1.1 && nx.n > 140 && /^[A-Z“‘]/.test(nx.text)) { b.minor = true; b.own = nx; heads.push(b); continue; }      // set in the paper's type for short news
+      if (nx && nx.y0 - b.y1 < S * 14 && /^[A-Z][A-Za-z .]{2,22}: /.test(nx.text) && !says[nx.text.split(':')[0]]) { b.own = nx; b.minor = true; heads.push(b); }
     }
     body = body.filter(b => !b.minor);
 
@@ -298,9 +344,9 @@ const Core = (() => {
       for (const d of [...heads, ...R]) {
         if (d === h || d.gone || d.minor || d.size > h.size * .9 || d.size < S * 1.12 || d.n > (h.size > S * 4 ? 420 : 220) || h.minor) continue;
         const o = ovl(h.x0, h.x1, d.x0, d.x1) / Math.min(w(d), w(h)); if (o < .5) continue;
-        if (d.x0 - h.x0 > S * 4 && Math.abs(cx(d) - cx(h)) > S * 4 && w(d) < w(h) * .7 && heads.includes(d) && R.some(b => (b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > w(d) * .5 && (b.lines[0].drop || /^[A-Z][\w .()/’'-]{2,30}: ?[A-Z“‘]/.test(b.text))) || b.lines.length < 3 && b.text.split(' ').length < 9 && (b.lines[0].bold || CAPS(b.lines[0].s)) && b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > 5)) continue;      // starts further along: a story of its own
-        const gap = d.y0 - (h.deckY && (h.extra || []).every(q => ovl(q.x0, q.x1, d.x0, d.x1) < 5) ? h.y1 : h.deckY || h.y1);
-        if (gap > -Math.max(S, h.size * .3) && gap < Math.max(S * 2.6, h.size * .85) && !(strong.some(r => r.y0 > h.y1 && r.y1 < d.y0 && r.x1 - r.x0 > w(h)))) { if (d.text.split(' ').length < 3 && d.size < h.size * .7) { h.kicker = d.text; h.deckY = h.deckY || h.y1; h.deck = h.deck || ''; d.gone = true; continue; } h.deck = (h.deck ? h.deck + ' ' : '') + d.text; h.deckY = d.y1; (h.extra = h.extra || []).push(d); d.gone = true; }
+        if (d.x0 - h.x0 > S * 4 && Math.abs(cx(d) - cx(h)) > S * 4 && w(d) < w(h) * .7 && heads.includes(d) && R.some(b => (b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > w(d) * .5 && (b.lines[0].drop || /^[A-Z][\w .()/’'-]{2,30}: ?[A-Z“‘]/.test(b.text) || /^(?=[A-Z’'&() ]{9})[A-Z’'&]{2,} [A-Z’'&(]{2,}/.test(b.text))) || b.lines.length < 3 && b.text.split(' ').length < 9 && (b.lines[0].bold || CAPS(b.lines[0].s)) && b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > 5)) continue;      // starts further along: a story of its own
+        const above = h.extra?.length && h.extra.every(q => q.y0 > d.y1 - S * .5), gap = d.y0 - (h.deckY && (above || (h.extra || []).every(q => ovl(q.x0, q.x1, d.x0, d.x1) < 5)) ? h.y1 : h.deckY || h.y1);      // above: it stands between the headline and what was already taken
+        if (gap > -Math.max(S, h.size * .3) && gap < Math.max(S * 2.6, h.size * .85) && !(strong.some(r => r.y0 > h.y1 && r.y1 < d.y0 && r.x1 - r.x0 > w(h)))) { if (d.text.split(' ').length < 3 && d.size < h.size * .7) { h.kicker = d.text; h.deckY = h.deckY || h.y1; h.deck = h.deck || ''; d.gone = true; continue; } h.deck = above ? d.text + ' ' + h.deck : (h.deck ? h.deck + ' ' : '') + d.text; h.deckY = Math.max(h.deckY || 0, d.y1); (h.extra = h.extra || []).push(d); d.gone = true; }
         else if (h.y0 - d.y1 > -S && h.y0 - d.y1 < S * 2 && d.text.split(' ').length < 7 && d.size < h.size * .8) { h.kicker = d.text; d.gone = true; }
       }
     }
@@ -339,9 +385,10 @@ const Core = (() => {
       const A = heads.filter(q => q !== h && !q.gone && !q.minor && !q.label && q.size > h.size * 1.3 && covers(q, h) && (!panelOf(q) || panelOf(q) === panelOf(h) || !panelOf(h))).sort((a, b) => b.y1 - a.y1)[0]; if (!A) continue;
       const between = body.some(b => ovl(b.x0, b.x1, h.x0, h.x1) > w(h) * .15 && b.y0 > A.y1 - S && b.y1 < h.y0 + S) || strong.some(r => r.y0 > A.y1 + S * 4 && r.y1 < h.y0 && cx(h) > r.x0 && cx(h) < r.x1);
       const ov = near(h, body, false).sort((a, b) => b.y1 - a.y1)[0], un = near(h, body, true).sort((a, b) => a.y0 - b.y0)[0];
+      if ((cx(h) < A.x0 || cx(h) > A.x1) && un && un.y0 - h.y1 < S * 5 && un.n > 400 && (un.lines[0].drop || /^[A-Z“‘]/.test(un.text)) && w(un) < W * .3) continue;
       if (h.label && ov && un && ov.font === un.font && Math.abs(ov.size - un.size) < .2 && un.y0 - ov.y1 < S * 10) { h.gone = true; A.kicker = A.kicker || h.text; continue; }
       if (/\?$/.test(h.text) && h.size < A.size * .7 && heads.filter(q => Math.abs(q.size - h.size) < .3 && /\?$/.test(q.text) && covers(A, q)).length > 1) { h.sub = true; for (const l of h.lines) l.sub = true; }
-      else if (h.text.split(' ').length < 4 && !between && h.y0 - A.y1 < H * .35) { h.gone = true; A.kicker = A.kicker || h.text; }
+      else if (h.text.split(' ').length < 4 && (!between || Object.keys(says).some(k => h.text.includes(k))) && h.y0 - A.y1 < H * .35) { h.gone = true; A.kicker = A.kicker || h.text; }
     }
     for (const h of heads) if (h.sub) { h.gone = true; body.push(h); R.push(h); }
     heads = heads.filter(h => !h.gone);
@@ -363,15 +410,26 @@ const Core = (() => {
     const bare = (r, s, b) => !S_.some(o => o !== s && !o.head.minor && o.head.size > S * 1.4 && o.head.y0 > r.y0 - S && o.head.y0 < b.y0 + S && b.y0 - o.head.y1 < S * 14) && !body.some(q => q !== b && q.n > 90 && q.y0 > s.head.y1 - S && q.y1 < r.y0 + S && ovl(q.x0, q.x1, b.x0, b.x1) > S);
     // the title of a chart does not own the columns under the chart
     const chart = (s, b) => s.head.size < S * 1.9 && P.hr.some(r => r.y0 > s.head.y1 + S * 8 && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && r.x1 - r.x0 > w(b) * 1.5 && r.x1 - r.x0 > w(s.head) && r.x1 - r.x0 < W * .7 && !body.some(q => q.n > 200 && q.y0 > s.head.y1 - S && q.y1 < r.y0 + S && ovl(q.x0, q.x1, r.x0, r.x1) > S)) && S_.some(o => o.head.size > s.head.size * 1.5 && o.head.y1 < s.head.y0 && cx(b) > o.head.r0 && cx(b) < o.head.r1);
-    const apart = (s, b) => chart(s, b) || P.hr.some(r => r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && inBox(r, s)) || strong.some(r => !boxEnd(r, s, b) && !bare(r, s, b) && r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && (r.x1 - r.x0 > w(b) * 1.3 || (r.y0 - s.head.y1 > S * 14 && r.x1 - r.x0 > w(b) * .9)))
+    // a line right under all the columns of a finished story ends it
+    const closed = (s, b) => P.hr.some(r => {
+      if (r.y0 < s.head.y1 + S * 8 || r.y1 > b.y0 + 2 || cx(b) < r.x0 || cx(b) > r.x1 || r.x0 > s.head.x0 + S * .6 || r.x1 < s.head.x1 - S * .6 || r.x1 - r.x0 > W * .6) return false;
+      const up = body.filter(q => q.y0 > s.head.y1 - S && q.y1 < r.y0 + 2 && q.x0 > r.x0 - S && q.x1 < r.x1 + S), col = []; if (!up.length) return false;
+      for (const q of up) { const c = col.find(c => ovl(c.x0, c.x1, q.x0, q.x1) > w(q) * .5); if (!c) col.push({ x0: q.x0, x1: q.x1, end: q }); else if (q.y1 > c.end.y1) c.end = q; }
+      col.sort((a, c) => a.x0 - c.x0); return col.length > 1 && col.every(c => r.y0 - c.end.y1 < S * 3.5) && DONE(col.at(-1).end.text) && !/^[a-z]/.test(b.text);
+    });
+    const puzzles = lines.filter(l => l.s.length < 40 && /\b(?:sudoku|crossword)\b/i.test(l.s)), puzzle = (s, b) => puzzles.some(p => p.y0 > s.head.y1 && p.y1 <= b.y0 + 2 && cx(b) > p.x0 - S && cx(b) < p.x0 + S * 34);
+    const apart = (s, b) => chart(s, b) || puzzle(s, b) || closed(s, b) || P.hr.some(r => r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && inBox(r, s)) || strong.some(r => !boxEnd(r, s, b) && !bare(r, s, b) && r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && (r.x1 - r.x0 > w(b) * 1.3 || (r.y0 - s.head.y1 > S * 14 && r.x1 - r.x0 > w(b) * .9)))
       || P.hr.some(r => !bare(r, s, b) && r.y0 > s.head.y1 + S * 3 && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && r.x1 - r.x0 > Math.max(w(s.head) * 1.25, w(b) * 2.6) && r.x1 - r.x0 < W * 1.01);
     const pick = b => {
       const pb = panelOf(b);
       let c = S_.filter(s => s.head.y1 <= b.y0 + S * .6 && cx(b) > s.head.r0 && cx(b) < s.head.r1);
       if (pb) { const own = c.filter(s => s.panel === pb || (s.panel && inside(pb, s.panel) === false && inside(b, s.panel))); if (own.length) c = own; else return { s: c.sort((a, d) => d.head.y1 - a.head.y1)[0], boxed: true }; }
       else c = c.filter(s => !s.panel);
-      c = c.filter(s => !apart(s, b));
-      return { s: c.sort((a, d) => d.head.y1 - a.head.y1)[0] };
+      const shut = c.filter(s => closed(s, b)); c = c.filter(s => !apart(s, b) && !shut.some(q => q !== s && q.head.y0 > s.head.y1));
+      c.sort((a, d) => d.head.y1 - a.head.y1); const s = c[0];
+      // left of a headline, under another one whose text runs on into it
+      if (s && b.x1 < s.head.x0 - S * 1.5) { const q = c.find(q => q !== s && b.x0 > q.head.x0 - S && cx(b) < q.head.x1 + S && body.some(n => n !== b && n.x1 < b.x0 && b.x0 - n.x1 < S * 3 && Math.abs(n.size - b.size) < .3 && !DONE(n.text) && n.y1 > b.y0 && n.y0 > q.head.y1 - S)); if (q) return { s: q }; }
+      return { s };
     };
     const lost = [];
     // on photo pages: small print between the two lines of a chart box is a side note
@@ -387,7 +445,7 @@ const Core = (() => {
       const b = lost[i]; let best = null;
       for (const s of S_) { if (b.y1 < s.head.y0 && P.hr.some(r => r.y0 > b.y1 - S * .6 && r.y1 < s.head.y0 + S * .6 && cx(b) > r.x0 && cx(b) < r.x1 && r.x1 - r.x0 > w(b) * 1.8 && ovl(r.x0, r.x1, s.head.x0, s.head.x1) > w(s.head) * .5)) continue; for (const n of s.blocks) {
         const gap = Math.max(n.x0 - b.x1, b.x0 - n.x1); if (gap > S * 3 || Math.abs(n.size - b.size) > .4) continue;
-        const sc = ovl(n.y0, n.y1, b.y0, b.y1) / Math.min(n.y1 - n.y0, b.y1 - b.y0) + (Math.abs(n.y0 - b.y0) < S * 1.5 ? 1 : 0) + (Math.abs(n.y1 - b.y1) < S * 1.5 ? .5 : 0) + (n.x1 < b.x0 && !DONE(n.text) ? .4 : 0) + (ovl(n.x0, n.x1, b.x0, b.x1) > w(b) * .8 && b.y0 - n.y1 > -S && b.y0 - n.y1 < S * 4 && !cut(n, b) ? 1.6 : 0);
+        const sc = ovl(n.y0, n.y1, b.y0, b.y1) / Math.min(n.y1 - n.y0, b.y1 - b.y0) + (Math.abs(n.y0 - b.y0) < S * 1.5 ? 1 : 0) + (Math.abs(n.y1 - b.y1) < S * 1.5 ? .5 : 0) + (n.x1 < b.x0 && !DONE(n.text) ? .4 : 0) + (ovl(n.x0, n.x1, b.x0, b.x1) > w(b) * .8 && b.y0 - n.y1 > -S && b.y0 - n.y1 < S * 4 && !cut(n, b) ? 1.6 : 0) + (Math.abs(n.x0 - b.x0) < 3 && Math.abs(n.x1 - b.x1) < S && n.y0 - b.y1 > -2 && n.y0 - b.y1 < S * 3 && b.y1 > s.head.y0 && !cut(b, n) ? 1.6 : 0) + (s.head.size > S * 3 && b.y0 > s.head.y0 && b.y0 < s.head.y1 && b.n > 300 && b.x0 < s.head.x1 + w(b) * 1.3 && b.x0 > s.head.x0 + w(s.head) * .5 && b.font === n.font && !cut(b, n) && !cut(n, b) && !S_.some(o => o !== s && o.blocks.length && o.head.y0 > s.head.y0 && o.head.size < s.head.size * .6 && cx(o.head) > s.head.x0 && cx(o.head) < s.head.x1 && !DONE([...o.blocks].sort((p, q) => p.x0 - q.x0 || p.y0 - q.y0).at(-1).text)) ? 1 : 0);
         const flow = n.x1 < b.x0 && b.y0 < n.y1 + S && /^[a-z]/.test(b.text) && !DONE(n.text) && !R.some(q => q !== n && body.includes(q) && q.y0 > n.y1 - S && ovl(q.x0, q.x1, n.x0, n.x1) > w(q) * .5 && !(b.y0 < n.y1 && (cut(n, q) || S_.some(h => h !== s && !h.head.minor && h.head.y0 > n.y1 - S && h.head.y1 < q.y0 + S && ovl(h.head.x0, h.head.x1, n.x0, n.x1) > w(n) * .8 && w(h.head) > w(n) * 1.8)))) ? 1.4 - Math.max(0, s.head.y0 - b.y1) / H : 0;
         if (sc + flow > .6 && (!best || sc + flow > best.sc)) best = { sc: sc + flow, s };
       } }
@@ -430,7 +488,7 @@ const Core = (() => {
     for (const g of group2) {
       if (g.reduce((n, b) => n + b.n, 0) < 160) continue;
       const x0 = Math.min(...g.map(b => b.x0)), x1 = Math.max(...g.map(b => b.x1)), y0 = Math.min(...g.map(b => b.y0));
-      const t = R.filter(b => !g.includes(b) && b.n > 4 && b.n < 70 && b.y1 < y0 + S && y0 - b.y1 < S * 6 && !STAT.test(b.text) && ovl(b.x0, b.x1, x0, x1) > w(b) * .5 && (b.lines[0].bold || CAPS(b.text) || b.size > S * 1.1)).sort((a, b) => b.size - a.size)[0];
+      const t = R.filter(b => !g.includes(b) && b.n > 4 && b.n < 70 && b.y1 < y0 + S && y0 - b.y1 < S * 6 && /[A-Za-z]{3}|[\u0900-\u0dff]{2}/.test(b.text) && !STAT.test(b.text) && !/^\W*(?:mon|tues|wednes|thurs|fri|satur|sun)day\b[^]*20\d\d/i.test(b.text) && ovl(b.x0, b.x1, x0, x1) > w(b) * .5 && (b.lines[0].bold || CAPS(b.text) || b.size > S * 1.1)).sort((a, b) => b.size - a.size)[0];
       const f = g.sort((a, b) => a.y0 - b.y0)[0], h = t || { x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y0 + 1, size: S, lines: [], text: f.text.split(' ').slice(0, 9).join(' ') + '…', n: 0 };
       const cap = lines.filter(l => l.y1 < y0 + S && y0 - l.y1 < S * 5 && ovl(l.x0, l.x1, x0, x1) > (l.x1 - l.x0) * .5).map(l => (l.s.match(/[A-Z][A-Z’'&]+(?: [A-Z][A-Z’'&]+)+/) || [])[0]).filter(Boolean)[0];
       if (cap && !(t && t.size > S * 1.3)) h.name = cap;
@@ -439,6 +497,7 @@ const Core = (() => {
     }
     const out = [];
     for (const s of S_) {
+      const own = s.head.own; if (own && s.blocks.includes(own)) { s.blocks = s.blocks.filter(b => Math.abs(b.size - own.size) < .3 && (b.font === own.font || b.lines.length < 2 || b.y1 < own.y1)); s.notes = s.notes.filter(b => b.y0 < own.y1 + S || Math.abs(b.size - own.size) < .3 && b.font === own.font); }      // a short news item, with an advertisement under it
       if (!s.blocks.length) continue;
       if (!s.panel) { const low = Math.max(...s.blocks.map(b => b.y1)); s.notes = s.notes.filter(b => !b.lines || b.goto || b.y0 < low + S * 5 || P.pics.some(p => p.y0 < low + S * 5 && b.y0 - p.y1 < S * 2 && b.y0 - p.y1 > -S * 3 && ovl(p.x0, p.x1, b.x0, b.x1) > w(b) * .5)); }
       const f = {}; for (const b of s.blocks) { const k = b.size.toFixed(1); f[k] = (f[k] || 0) + b.n; }
@@ -453,7 +512,9 @@ const Core = (() => {
       const fontN = {}; for (const b of text) fontN[b.font] = (fontN[b.font] || 0) + b.n; const mf = Object.entries(fontN).sort((a, b) => b[1] - a[1])[0][0];
       const T = [];
       const open = s.loose || s.head.label;
+      for (let i = s.notes.length - 1; i >= 0; i--) if (s.notes[i].wrote) by.push(...s.notes.splice(i, 1));
       for (const b of text) {
+        if (text.length > 1 && b.n < 420 && (b.text.match(/\S@\S+\.\w|\+\d[\d ()-]{7,}|\bwww\.|https?:|©|all rights reserved/gi) || []).length > 1) { s.notes.push(b); continue; }      // how to reach the publisher
         if (open && b.lines[0].bold && b.lines.length < 4 && !/^\w+ \d+, \d{4}$/.test(b.text)) { for (const l of b.lines) l.sub = true; T.push(b); continue; }
         const small = !b.sub && b.lines.length <= 2 && b.text.split(' ').length < 8 && b.font !== mf && !CAPS(b.text) && b.y1 < text.filter(q => q !== b && q.font === mf && ovl(q.x0, q.x1, b.x0, b.x1) > 5).reduce((m, q) => Math.min(m, q.y0), 1e9) + S;
         ((small && !/\?$/.test(b.text)) || (/^by [A-Z]/i.test(b.text) && b.lines.length < 3 && b.n < 90) ? by : T).push(b);
@@ -524,6 +585,7 @@ const Core = (() => {
     for (let i = out.length - 2; i > 0; i--) if (out[i].h && !/\?$/.test(out[i].t) && !out[i - 1].h && !DONE(out[i - 1].t) && /^[a-z]/.test(out[i + 1].t)) out.splice(i, 1);
     for (let i = out.length - 1; i > 0; i--) if (!out[i].h && !out[i - 1].h && !DONE(out[i - 1].t) && /^[a-z]/.test(out[i].t)) { out[i - 1].t = glue(out[i - 1].t, out[i].t, words); out.splice(i, 1); }
     const clean = t => t.replace(/\s+/g, ' ').replace(/ ([,.;:?!’”)])/g, '$1').replace(/([“‘(]) /g, '$1').trim();
+    if (out[0]) out[0].t = out[0].t.replace(/^\s*[:;,]\s+/, '');      // left over from "CHENNAI:" set in another font
     const paras = out.map(p => ({ t: clean(p.t), h: p.h && p.t.length < 260 })).filter(p => p.t && !/^\S+@\S+$/.test(p.t));
     const seen = new Set(), notes = [];
     for (const n of s.notes.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)) {

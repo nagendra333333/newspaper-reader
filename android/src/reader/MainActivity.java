@@ -278,6 +278,26 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private boolean whole;
+
+    /** hides the status and navigation bars; a swipe from the edge shows them for a moment */
+    @SuppressWarnings("deprecation")
+    void whole(boolean on) {
+        if (on == whole) return;
+        whole = on;
+        View v = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = v.getWindowInsetsController();
+            if (c == null) return;
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (on) c.hide(WindowInsets.Type.systemBars());
+            else c.show(WindowInsets.Type.systemBars());
+        } else {
+            int hide = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY, f = v.getSystemUiVisibility();
+            v.setSystemUiVisibility(on ? f | hide : f & ~hide);
+        }
+    }
+
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);

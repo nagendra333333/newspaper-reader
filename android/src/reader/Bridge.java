@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.util.Base64;
 import android.util.Log;
@@ -45,6 +46,18 @@ final class Bridge {
     @JavascriptInterface
     public void bars(boolean onDark) {
         app.runOnUiThread(() -> app.bars(onDark));
+    }
+
+    /** a story on a phone that lies on its side fills the whole screen */
+    @JavascriptInterface
+    public void whole(boolean on) {
+        app.runOnUiThread(() -> app.whole(on));
+    }
+
+    /** "side" turns the screen for a wide photo, also when the phone's own turning is locked; "free" leaves it to the phone again */
+    @JavascriptInterface
+    public void turn(String how) {
+        app.runOnUiThread(() -> app.setRequestedOrientation(how.equals("side") ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
     }
 
     @JavascriptInterface

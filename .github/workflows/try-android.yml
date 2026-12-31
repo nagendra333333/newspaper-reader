@@ -1,0 +1,80 @@
+name: Try both apps
+on:
+  push:
+    branches: [diagnose]
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Get the build tools
+        run: |
+          (cd windows-app/app && rustup toolchain install && rustc --version)
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends gcc-mingw-w64-x86-64 nsis
+      - name: Build the installer
+        env:
+          APP_VERSION: 1.5.900
+          UPDATE_REPO: ${{ github.repository }}
+        run: python3 tests/pretend-cloud.py --certificate; windows-app/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: windows-app/Newspaper-Reader-Setup.exe
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pretend
+          path: tests/pretend.*
+          retention-days: 1
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          gh run download ${{ github.run_id }} -n setup
+          gh run download ${{ github.run_id }} -n pretend -D tests
+      - run: tests/windows.ps1 -Setup Newspaper-Reader-Setup.exe -Version 1.5.900
+  phone:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 34]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build
+        env:
+          APP_VERSION: 1.5.900
+          VERSION_CODE: 900
+          UPDATE_REPO: ${{ github.repository }}
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          TEST: 1
+        run: python3 tests/pretend-cloud.py --certificate; android/build.sh; mv android/*.apk .
+      - name: Emulator
+        run: |
+          pip install -q pillow websocket-client
+          gh release download --pattern Newspaper-Reader.apk --output before.apk || true
+          tests/emulator.sh ${{ matrix.api }} python3 tests/android.py reader-test.apk Newspaper-Reader.apk 1.5.900 before.apk
+      - name: Pictures
+        if: always()
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              try: m = Image.open(f).convert('RGB')
+              except Exception as e: print('bad', f, e); continue
+              m.thumbnail((400, 890) if m.width < m.height else (890, 400)); b = io.BytesIO(); m.save(b, 'JPEG', quality=62); t = base64.b64encode(b.getvalue()).decode(); [print('PIC', os.environ['API'] + '-' + os.path.basename(f)[:-4], k, t[k:k + 24000]) for k in range(0, len(t), 24000)]
+          PY
