@@ -16,7 +16,9 @@ The Android app has the same reader, laid out for a hand:
 - **The bar at the bottom:** Papers, Read, Search, Saved and More. **Read** shows a page as a list of **Stories**, as the printed **Page**, or as one long **Reader** text.
 - **Tap a story** and it fills the screen. Listen, Bookmark and Copy for AI Summary are under your thumb; the ⋮ button has the rest.
 - **Press and hold a word** for **Meaning**, **Copy**, **Share** and the highlight colours. Tap a highlight to change or remove it.
-- **Swipe sideways** for the next story or page. **Spread two fingers**, or tap twice, to zoom a page or a photo.
+- **Swipe sideways** for the next story or page. The page follows your finger, with the next one beside it. **Spread two fingers**, or tap twice, to zoom a page or a photo.
+- **The page number** shows only while you touch or turn the page. Tap it to see all pages.
+- **Turn the phone on its side** and a story fills the whole screen, with its buttons in a narrow strip at the left. For a wide photo, press **Full screen** in its corner; this works even if your phone's own turning is locked. Tap a photo to hide the buttons.
 - **Share a PDF to the app** from WhatsApp, Gmail, Telegram or Files, or choose it there with "Open with".
 - **Send to an app:** the arrow beside Copy for AI Summary sends the story straight to ChatGPT, Claude, Gemini or another app.
 - **Listen with the screen off.** Pause and skip from the notification, the lock screen or your headphones.
@@ -29,6 +31,7 @@ Not on the phone: a model running on your own computer, and keyboard shortcuts. 
 
 ### Reading
 - **Click a story** to open it in a popup, as **Text** or as a **Photo** of the printed story.
+- **Zoom with `Ctrl` and the mouse wheel**: the page and the photo zoom at the pointer, and text gets bigger or smaller. `Ctrl` with `+`, `−` and `0` works too.
 - **Reader view:** the whole page as one clean column. Switch between **Page** and **Reader** at the top.
 - **Text settings:** size, line spacing, column width, font and thickness, with White, Warm, Sepia and Dark backgrounds.
 - **Select area:** drag over any part of a page to open just that part.
@@ -92,6 +95,7 @@ Open **Settings** (on a phone: **More**), then **AI models**, and choose where t
 | `←` / `→` | Previous or next story in the popup, previous or next page outside it |
 | `Enter` | Open the marked story |
 | `Space` | Scroll down (`Shift`+`Space` up) |
+| `Ctrl` + mouse wheel | Zoom the page or photo, or change the text size |
 | `P` | Photo or Text in the popup, Page or Reader outside it |
 | `B` | Bookmark the story |
 | `C` | Copy for AI |
