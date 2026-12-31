@@ -3,7 +3,7 @@
 {
   const OPS = pdfjsLib.OPS;
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
-  let doc = null, job = 0, cur = 1, zoom = 1, pages = [], words = {}, key = '', seen = new Set(), picking = false, showing = null, allDone = false, task = null, view = store.get('nr:view', ON_PHONE ? 'list' : 'page');
+  let doc = null, job = 0, cur = 1, zoom = 1, pages = [], words = {}, key = '', seen = new Set(), picking = false, showing = null, allDone = false, view = store.get('nr:view', ON_PHONE ? 'list' : 'page');
   let paper = null, fix = null, hotAt = -1;
   const blank = () => ({ made: {}, gone: {}, links: [], cuts: [], tag: {}, photo: {}, clean: {}, lang: '', date: '' });      // corrections and choices kept for each paper
 
@@ -77,7 +77,7 @@
       say(t); tip(doc ? t : '', 8000); return false;
     }
     if (me !== job) return false;
-    if ($('dlg').open) $('dlg').close(); NR.tell('closing'); photo.clear(); if (doc) doc.destroy(); doc = d; left = new Set(); photos = before = 0; began = 0; snaps = false; held = false; pages = []; words = {}; allDone = false; $('desk').classList.remove('zoomed'); key = 'nr:' + name + ':' + buf.byteLength;
+    if ($('dlg').open) $('dlg').close(); NR.tell('closing'); photo.clear(); wipe(); if (doc) doc.destroy(); doc = d; left = new Set(); photos = before = 0; began = 0; snaps = false; held = false; pages = []; words = {}; allDone = false; $('desk').classList.remove('zoomed'); key = 'nr:' + name + ':' + buf.byteLength;
     const st = store.get(key, {}); seen = new Set(st.seen || []); zoom = 1;
     fix = { ...blank(), ...await DB.get('fixes', key).catch(() => null) }; read = await recall(key); if (me !== job) return false;
     paper = { key, file: name, title: name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(), date: fix.date || Core.dated(name), family: familyOf(name), pages: d.numPages };
@@ -101,7 +101,7 @@
       if ((scan || fix.photo[n]) && !known(n)) later.push(n); else all.push(find(n, me));
       if (!snaps && later.length > 2 && later.length > n * .5) { snaps = true; began = Date.now(); }
       if (snaps || reach() !== 'all') { snaps = snaps || later.length > 0; const next = later.splice(0).filter(q => reach() === 'all' || Math.abs(q - cur) <= 2); photos = Math.max(photos, left.size + next.length); if (!began) began = Date.now(); for (const q of next) all.push(find(q, me)); }
-      await pause(15);
+      do await pause(still ? 60 : 15); while (still && live());      // not while a finger moves the page
     }
     looked = true; progress(); await Promise.all(all); if (!live()) return;
     allDone = reach() === 'all'; join(); progress(); NR.tell('done');
@@ -180,41 +180,68 @@
   /* ---------- show a page ---------- */
   let hinted = 0;
   async function go(n, top = true) {
-    cur = n; if (!$('tip').hidden && !again) tip(''); $('page').value = n; $('prev').disabled = n < 2; $('next').disabled = n >= doc.numPages; save(); hotAt = -1;
+    if (n !== cur) { dir = n > cur ? 1 : -1; if (zoom > 1.02 && ON_PHONE) { zoom = 1; $('desk').classList.remove('zoomed'); } } cur = n; if (!$('tip').hidden && !again) tip(''); $('page').value = n; $('prev').disabled = n < 2; $('next').disabled = n >= doc.numPages; save(); hotAt = -1;
     $('ov').replaceChildren(); $('ol').replaceChildren(); $('flowArt').replaceChildren(); $('flowName').textContent = 'Page ' + n; if (top) { $('desk').scrollTo(0, 0); $('flowScroll').scrollTo(0, 0); }
     NR.tell('turn', n); photo.front(); if (reach() !== 'all' && !pages[n - 1]) explore();
-    const me = job; $('lh').textContent = 'Finding stories…'; const wait = find(n, me); if (view === 'page') await draw(); progress(); const R = await wait; if (me !== job || cur !== n || !R) return R;
+    const me = job; $('lh').textContent = 'Finding stories…'; const wait = find(n, me); NR.drawn = view === 'page' ? draw() : Promise.resolve(near()); await NR.drawn; progress(); const R = await wait; if (me !== job || cur !== n || !R) return R;
     if (allDone) join(); mark(R); NR.tell('page', n); if (view === 'page' && R.list.length && hinted !== me) { hinted = me; tip('Tap any story to read it as text.', 6000); } return R;
   }
   // a page that was straightened is shown straight: x, y = middle of the page on the canvas
   const lean = (deg, x, y) => { if (!deg) return undefined; const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [c, -s, s, c, x - x * c - y * s, y + x * s - y * c]; };
-  async function draw() {
-    if (!doc) return; const pg = await doc.getPage(cur), v = pg.getViewport({ scale: 1 }), wide = $('desk').clientWidth - (innerWidth > 900 ? 32 : 16);
-    const w = Math.max(280, Math.min(wide, 1500)) * zoom, k = w / v.width;
-    $('sheet').style.width = w + 'px'; $('sheet').style.height = v.height * k + 'px';
-    let dpr = Math.min(devicePixelRatio || 1, 2.5) * k; dpr = Math.min(dpr, Math.sqrt(1.6e7 / (v.width * v.height)));
-    const vp = pg.getViewport({ scale: dpr }), c = document.createElement('canvas'); c.id = 'cv'; c.width = vp.width; c.height = vp.height;
-    if (task) task.cancel(); const mine = task = pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, transform: lean(known(cur)?.skew, vp.width / 2, vp.height / 2) });
-    try { await mine.promise; if (task === mine) $('cv').replaceWith(c); } catch (e) { if (e.name !== 'RenderingCancelledException') console.error(e); }
+  /* Pictures of pages. The open page and its neighbours are kept ready, so turning a page shows it at once, and so is a large
+     picture of the open page to cut stories from. Drawing takes time on a phone: one thing is drawn at a time, the most wanted first,
+     and nothing while a finger is moving the page. */
+  const pics = new Map(), sizes = {}, line = [], gates = [], loaded = new Set(); let drawing = null, big = null, still = false, dir = 1, shown = 0;
+  function want(pri, key, start) {                    // start() gives { page, how } for pdf.js; the answer is the canvas, or null if it is no longer wanted
+    const old = line.find(q => q.key === key); if (old) { old.pri = Math.min(old.pri, pri); return old.done; }
+    const q = { pri, key, start }; q.done = new Promise(ok => { q.ok = ok; }); line.push(q); if (drawing && drawing.pri > pri) drawing.stop?.(); next(); return q.done;
   }
+  const unwant = test => { for (const q of line.filter(test)) { line.splice(line.indexOf(q), 1); q.gone = true; if (q === drawing) q.stop?.(); q.ok(null); } };
+  async function next() {
+    if (drawing || !line.length) return; const q = drawing = line.sort((a, b) => a.pri - b.pri)[0]; let t = null, off = false, c = null; q.stop = () => { off = true; t?.cancel(); };
+    try { const s = await q.start(); if (s && !off) { t = s.page.render(s.how); t.onContinue = go => still ? gates.push(go) : go(); await t.promise; c = s.how.canvasContext.canvas; if (s.free) s.page.cleanup(); } } catch (e) { if (e.name !== 'RenderingCancelledException') { console.error(e); off = false; } }
+    drawing = null; if (!q.gone && !(off && !c)) { line.splice(line.indexOf(q), 1); q.ok(c); } next();      // stopped for something more urgent: it stays in the line
+  }
+  NR.still = on => { still = on; if (!on) for (const go of gates.splice(0)) go(); };
+  const sizeOf = async n => { if (sizes[n]) return sizes[n]; const me = job, v = (await doc.getPage(n)).getViewport({ scale: 1 }); if (me === job) sizes[n] = { w: v.width, h: v.height }; return { w: v.width, h: v.height }; };
+  const fit = (z, by) => { const w = Math.max(280, Math.min($('desk').clientWidth - (innerWidth > 900 ? 32 : 16), 1500)) * by; return { w, h: w * z.h / z.w, px: Math.round(Math.min(Math.min(devicePixelRatio || 1, 2.5) * w, Math.sqrt(1.6e7 * z.w / z.h))) }; };
+  const whole = async (n, px, free) => { const me = job, pg = await doc.getPage(n); if (me !== job) return null; if (!free) loaded.add(n); const vp = pg.getViewport({ scale: px / pg.getViewport({ scale: 1 }).width }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; return { page: pg, free, how: { canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, transform: lean(known(n)?.skew, vp.width / 2, vp.height / 2) } }; };
+  const skewOf = n => known(n)?.skew || 0, picOf = n => { const p = pics.get(n); return p && p.skew === skewOf(n) ? p : null; };
+  const showPic = c => { const o = $('cv'); if (o === c) return; o.removeAttribute('id'); c.id = 'cv'; o.replaceWith(c); };
+  function wipe() { unwant(() => true); for (const p of pics.values()) p.c.width = 0; pics.clear(); if (big) big.c.width = 0; big = null; shown = 0; loaded.clear(); for (const n in sizes) delete sizes[n]; }
+  async function draw() {
+    if (!doc) return; const n = cur, me = job, z = sizes[n] || await sizeOf(n); if (me !== job || n !== cur) return; const { w, h, px } = fit(z, zoom), S = $('sheet').style, have = picOf(n); S.width = w + 'px'; S.height = h + 'px'; unwant(q => q.key === 'page');
+    if (shown !== n) { showPic(have ? have.c : document.createElement('canvas')); shown = n; } if (have && have.px >= px * .98) { showPic(have.c); return near(); }
+    const skew = skewOf(n), c = await want(0, 'page', () => whole(n, px)); if (!c || me !== job || n !== cur || shown !== n) return; if (zoom <= 1.02) pics.set(n, { c, px, skew }); showPic(c); near();
+  }
+  // the pages beside this one, and then the large picture of this one
+  function near() {
+    if (!doc) return; const me = job, on = cur, L = [on + dir, on - dir, on + 2 * dir].filter(n => n > 0 && n <= doc.numPages);
+    for (const [n, p] of pics) if (n !== on && !L.includes(n)) { pics.delete(n); if (p.c.id !== 'cv') p.c.width = 0; } if (big && big.n !== on) { big.c.width = 0; big = null; } unwant(q => /^(near|big)/.test(q.key) && q.key !== 'big' + on && !L.some(n => q.key === 'near' + n)); for (const n of loaded) if (n !== on) { loaded.delete(n); doc.getPage(n).then(p => p.cleanup()).catch(() => { }); }
+    if (view === 'page') L.forEach((n, i) => { const p = picOf(n); if (p && (!sizes[n] || p.px >= fit(sizes[n], 1).px * .98)) return; const skew = skewOf(n); let px = 0; want(2 + i / 10, 'near' + n, async () => { const z = await sizeOf(n); return me === job ? whole(n, px = fit(z, 1).px, true) : null; }).then(c => { if (c && me === job && Math.abs(n - cur) < 3) pics.set(n, { c, px, skew }); }); });
+    if (big?.n === on && big.skew === skewOf(on) || picOf(on)?.px > (ON_PHONE ? 2200 : 3000)) return; const skew = skewOf(on); let px = 0; clearTimeout(bigT); bigT = setTimeout(() => { if (me !== job || cur !== on) return; want(3, 'big' + on, async () => { const z = await sizeOf(on); px = Math.round(Math.sqrt((ON_PHONE ? 9e6 : 1.6e7) * z.w / z.h)); return me === job && cur === on ? whole(on, px) : null; }).then(c => { if (c && me === job && cur === on) big = { n: on, c, px, skew }; }); }, view === 'page' ? 400 : 0);
+  }
+  let bigT = 0;
+  // the best picture there is of a page, now
+  const best = n => [big?.n === n && big.skew === skewOf(n) ? big : null, picOf(n), shown === n && $('cv').width > 400 ? { c: $('cv') } : null].filter(Boolean).sort((a, b) => b.c.width - a.c.width)[0];
   const NS = 'http://www.w3.org/2000/svg', id = s => s.page + '|' + s.title.slice(0, 60), shapes = Core.shapes;
   const isRead = s => seen.has(id(s)), unread = () => store.get('nr:unread', false);
+  // the marks on the page, and the stories as a list: also for the page that comes into view beside this one
+  const boxes = R => R.list.map((s, i) => {
+    const g = document.createElementNS(NS, 'g'); g.dataset.i = i; if (isRead(s)) g.classList.add('read');
+    for (const [b, t] of shapes(s)) { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', b.x0 - 3); r.setAttribute('y', b.y0 - 2); r.setAttribute('width', b.x1 - b.x0 + 6); r.setAttribute('height', b.y1 - b.y0 + 4); r.setAttribute('rx', 2); if (t) r.classList.add('t'); g.append(r); }
+    s.box = Core.boxOf(s); return g;
+  });
+  const board = (sv, R) => { sv.setAttribute('viewBox', `0 0 ${R.P?.W || 1} ${R.P?.H || 1}`); sv.setAttribute('preserveAspectRatio', 'none'); sv.replaceChildren(...boxes(R)); return sv; };
+  const rows = R => { const top = Math.max(0, ...R.list.map(s => s.size)) * .62, only = unread(); return R.list.map((s, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), n = Core.full(s, words);
+    if (s.size >= top) li.className = 'big'; b.textContent = Core.compose(s, words).title; m.textContent = mins(n.words) + (isRead(s) ? ' · read' : '') + (NR.isMarked?.(s) ? ' · bookmarked' : ''); b.append(m); li.hidden = only && isRead(s);
+    b.onclick = () => { if (innerWidth <= 900) panel(null); show(s); }; b.onmouseenter = b.onfocus = () => hot(i); b.onmouseleave = b.onblur = () => hot(-1); li.append(b); return li;
+  }); };
+  const counted = R => { const n = R.list.length, u = R.list.filter(s => !isRead(s)).length; return n ? many(n, 'story', 'stories') + ' on this page' + (unread() && u < n ? ', ' + u + ' unread' : '') : 'No stories found on this page'; };
   function mark(R = pages[cur - 1]) {
-    if (!R) return; const sv = $('ov'); sv.setAttribute('viewBox', `0 0 ${R.P?.W || 1} ${R.P?.H || 1}`); sv.setAttribute('preserveAspectRatio', 'none');
-    sv.replaceChildren(...R.list.map((s, i) => {
-      const g = document.createElementNS(NS, 'g'); g.dataset.i = i; if (isRead(s)) g.classList.add('read');
-      for (const [b, t] of shapes(s)) { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', b.x0 - 3); r.setAttribute('y', b.y0 - 2); r.setAttribute('width', b.x1 - b.x0 + 6); r.setAttribute('height', b.y1 - b.y0 + 4); r.setAttribute('rx', 2); if (t) r.classList.add('t'); g.append(r); }
-      s.box = Core.boxOf(s); return g;
-    }));
-    const big = Math.max(0, ...R.list.map(s => s.size)) * .62, only = unread();
-    $('ol').replaceChildren(...R.list.map((s, i) => {
-      const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), n = Core.full(s, words);
-      if (s.size >= big) li.className = 'big'; b.textContent = Core.compose(s, words).title; m.textContent = mins(n.words) + (isRead(s) ? ' · read' : '') + (NR.isMarked?.(s) ? ' · bookmarked' : ''); b.append(m); li.hidden = only && isRead(s);
-      b.onclick = () => { if (innerWidth <= 900) panel(null); show(s); }; b.onmouseenter = b.onfocus = () => hot(i); b.onmouseleave = b.onblur = () => hot(-1); li.append(b); return li;
-    }));
-    const n = R.list.length, u = R.list.filter(s => !isRead(s)).length;
-    $('lh').textContent = n ? many(n, 'story', 'stories') + ' on this page' + (only && u < n ? ', ' + u + ' unread' : '') : 'No stories found on this page';
-    if (!n) tip(R.failed === 'lang' ? 'This paper’s language isn’t on this ' + HERE + ' yet. Open ' + (ON_PHONE ? 'More' : 'Settings') + ', then “Get more languages”.' : R.failed ? 'This page’s words couldn’t be read. Close and open the reader, then try again.' : R.text ? 'No separate stories found here. Use “Select area” and drag over the part you want to read, or “Edit stories” to draw one.' : 'No words were found on this page.', 8000);
+    if (!R) return; board($('ov'), R); $('ol').replaceChildren(...rows(R)); $('lh').textContent = counted(R);
+    if (!R.list.length) tip(R.failed === 'lang' ? 'This paper’s language isn’t on this ' + HERE + ' yet. Open ' + (ON_PHONE ? 'More' : 'Settings') + ', then “Get more languages”.' : R.failed ? 'This page’s words couldn’t be read. Close and open the reader, then try again.' : R.text ? 'No separate stories found here. Use “Select area” and drag over the part you want to read, or “Edit stories” to draw one.' : 'No words were found on this page.', 8000);
     if (view === 'flow') flow(R); NR.tell('marked', cur);
   }
   const mins = n => Math.max(1, Math.round(n / 220)) + ' min read';
@@ -233,13 +260,13 @@
     if (f) $('flow').insertBefore($('adj'), $('flowScroll')); $('adj').hidden = true; for (const b of ['adjBtn', 'adjBtn2']) { $(b).setAttribute('aria-expanded', false); $(b).setAttribute('aria-pressed', false); }
     dress(false); if (quiet) return; NR.tell('view', v); if (f) { const R = pages[cur - 1]; if (R) flow(R); $('flowScroll').focus({ preventScroll: true }); } else if (p) draw();
   }
+  const headed = R => R.list.filter(s => !s.prev || s.prev.page !== R.n);
+  const articles = R => { const L = headed(R); return R.list.length ? R.list.map((s, i) => {
+    const a = el('article'), c = Core.full(s, words), h = el('h2'), b = btn(Core.compose(s, words).title, () => show(s)); b.title = 'Open this story on its own'; h.append(b); a.append(h); a.hidden = !L.includes(s) || unread() && isRead(s);
+    a.append(...prose(c, s).slice(1)); a.onmouseenter = () => hot(i); return a;
+  }) : [el('p', R.failed ? 'This page’s words couldn’t be read.' : 'No separate stories were found on this page. Choose Page to see it as printed.', 'meta')]; };
   function flow(R) {
-    const top = $('flowScroll').scrollTop, L = R.list.filter(s => !s.prev || s.prev.page !== R.n);
-    $('flowArt').replaceChildren(...R.list.map((s, i) => {
-      const a = el('article'), c = Core.full(s, words), h = el('h2'), b = btn(Core.compose(s, words).title, () => show(s)); b.title = 'Open this story on its own'; h.append(b); a.append(h); a.hidden = !L.includes(s) || unread() && isRead(s);
-      a.append(...prose(c, s).slice(1)); a.onmouseenter = () => hot(i); return a;
-    }));
-    if (!R.list.length) $('flowArt').append(el('p', R.failed ? 'This page’s words couldn’t be read.' : 'No separate stories were found on this page. Choose Page to see it as printed.', 'meta'));
+    const top = $('flowScroll').scrollTop, L = headed(R); $('flowArt').replaceChildren(...articles(R));
     $('flowName').textContent = 'Page ' + R.n + (R.list.length ? ' · ' + many(L.length, 'story', 'stories') : ''); $('flowScroll').scrollTop = top; NR.tell('flowed');
   }
   $('asPage').onclick = () => setView('page'); $('asFlow').onclick = () => setView('flow');
@@ -316,7 +343,7 @@
   async function readPrinted(folio) { const me = job; for (let i = 0; i < 4 && me === job; i++) { const n = pageOf(folio); if (!n || pages[n - 1]) return; await find(n, me, true); } }
 
   /* ---------- the same story as it was printed ---------- */
-  let mode = 'text', shotOf = null, shotRun = 0, shots = [], scale = 1;
+  let mode = 'text', shotOf = null, shotRun = 0, shots = [], scale = 1, sharpT = 0;
   const joinBoxes = bs => bs.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }), { x0: 1e9, y0: 1e9, x1: 0, y1: 0 });
   function frame(s) {                                // the story's place on its page, with its pictures
     const R = pages[s.page - 1], P = R.P, body = shapes(s).map(([b]) => b), others = R.list.filter(o => o !== s).flatMap(o => shapes(o).map(([b]) => b));
@@ -337,19 +364,43 @@
     await pg.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: pg.getViewport({ scale: z, offsetX: ox, offsetY: oy }), transform: lean(P.skew, v.width * z / 2 + ox, v.height * z / 2 + oy) }).promise;
     const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); c.width = c.height = 0; return { url: URL.createObjectURL(b), b, w: w / k, h: h / k, n };
   }
-  const free = () => { for (const q of shots) URL.revokeObjectURL(q.url); shots = []; shotOf = null; };
-  function fitShots() {
-    const box = $('shot').clientWidth - 40, wide = Math.max(1, ...shots.map(q => q.w)), one = Math.min(box, Math.max(360, wide * 1.7)) / wide;
-    [...$('shot').querySelectorAll('img')].forEach((im, i) => { im.style.width = Math.round(shots[i].w * one * scale) + 'px'; im.style.height = Math.round(shots[i].h * one * scale) + 'px'; }); $('size').textContent = Math.round(scale * 100) + '%'; $('less').disabled = scale <= .5; $('more').disabled = scale >= 5;
+  // It shows at once, cut from the picture of the page that is already there, and is then drawn again as sharp as the screen can show.
+  const free = () => { clearTimeout(sharpT); unwant(q => /^cut/.test(q.key)); for (const q of shots) if (q.c) q.c.width = 0; shots = []; shotOf = null; };
+  const oneTo = L => { const D = $('shot'), y = getComputedStyle(D), wide = Math.max(1, ...L.map(q => q.w)); return Math.min(D.clientWidth - parseFloat(y.paddingLeft) - parseFloat(y.paddingRight), ON_PHONE ? Math.max(260, wide * 2.5) : Math.max(360, wide * 1.7)) / wide; };
+  const cutting = q => { q.f = el('figure'); q.d = el('div', null, 'cutout'); q.d.setAttribute('role', 'img'); q.d.setAttribute('aria-label', 'The story as printed on page ' + q.n); q.f.append(q.d); return q; };
+  const putCut = (q, c) => { if (q.c && q.c !== c) q.c.width = 0; q.c = c; q.d.replaceChildren(c); };
+  function fromPage(q) {                              // cut out of a picture we have
+    const P = pages[q.n - 1]?.P, b = P && best(q.n); if (!b) return null; const k = b.c.width / P.W, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(q.w * k)); c.height = Math.max(1, Math.round(q.h * k)); c.getContext('2d', { alpha: false }).drawImage(b.c, q.r.x0 * k, q.r.y0 * k, q.w * k, q.h * k, 0, 0, c.width, c.height); return c;
   }
-  async function photoView() {
-    const k = shotKey(); if (shotOf === k) return fitShots();
-    const run = ++shotRun; free(); scale = 1; $('shot').replaceChildren(el('p', 'Cutting this out of the page…'));
-    try {
-      const got = []; for (const p of parts(showing)) { got.push(await shoot(p.n, p.r)); if (run !== shotRun) { got.forEach(q => URL.revokeObjectURL(q.url)); return; } }
-      if (!got.length) throw Error('nothing to show'); shots = got; shotOf = k;
-      $('shot').replaceChildren(...got.map(q => { const f = el('figure'), im = el('img'); im.src = q.url; im.draggable = false; im.alt = $('dt').textContent + ', as printed on page ' + q.n; if (got.length > 1) f.append(el('figcaption', 'Page ' + q.n)); f.append(im); return f; })); $('shot').scrollTo(0, 0); fitShots();
-    } catch (e) { console.error(e); if (run === shotRun) $('shot').replaceChildren(el('p', 'This part of the page couldn’t be shown as a photo. The Text view still works.')); }
+  async function fromPdf(q, px) {                     // or drawn from the PDF, px wide
+    loaded.add(q.n); const P = pages[q.n - 1].P, pg = await doc.getPage(q.n), v = pg.getViewport({ scale: 1 }), k = v.width / P.W, z = px / (q.w * k), c = document.createElement('canvas'), ox = -q.r.x0 * k * z, oy = -q.r.y0 * k * z; c.width = Math.round(q.w * k * z); c.height = Math.round(q.h * k * z);
+    return { page: pg, how: { canvasContext: c.getContext('2d', { alpha: false }), viewport: pg.getViewport({ scale: z, offsetX: ox, offsetY: oy }), transform: lean(P.skew, v.width * z / 2 + ox, v.height * z / 2 + oy) } };
+  }
+  const cuts = q => parts(q).map(p => ({ ...p, w: p.r.x1 - p.r.x0, h: p.r.y1 - p.r.y0, c: null }));
+  function fitShots() {
+    const one = oneTo(shots); for (const q of shots) { q.d.style.width = Math.round(q.w * one * scale) + 'px'; q.d.style.height = Math.round(q.h * one * scale) + 'px'; }
+    $('size').textContent = Math.round(scale * 100) + '%'; $('less').disabled = scale <= .5; $('more').disabled = scale >= 5; sharpen(250);
+  }
+  function sharpen(ms) {
+    clearTimeout(sharpT); sharpT = setTimeout(async () => {
+      const run = shotRun, one = oneTo(shots); for (const q of shots) {
+        const most = Math.min(3200, Math.sqrt(1.2e7 * q.w / q.h)), need = Math.min(most, q.w * one * scale * Math.min(devicePixelRatio || 1, 3)); if (q.c && q.c.width >= need * .92) continue;
+        const near = fromPage(q); if (near && near.width >= need * .92) { putCut(q, near); continue; } const px = Math.min(most, Math.round(need * 1.25)), c = await want(1, 'cut' + q.n + ':' + Math.round(q.r.x0) + ',' + Math.round(q.r.y0) + ':' + Math.round(px), () => fromPdf(q, px)); if (run !== shotRun) return;
+        if (c) putCut(q, c); else if (!q.c && near) putCut(q, near); else if (!q.c) q.d.replaceWith(el('p', 'This part of the page couldn’t be shown as a photo. The Text view still works.'));
+      }
+    }, ms);
+  }
+  const mount = L => L.map(q => { cutting(q); if (L.length > 1) q.f.prepend(el('figcaption', 'Page ' + q.n)); const c = fromPage(q); if (c) putCut(q, c); else q.d.append(el('p', 'Getting page ' + q.n + '…')); return q.f; });
+  function photoView() {
+    const k = shotKey(); if (shotOf === k) return fitShots(); shotRun++; free(); scale = 1; const L = cuts(showing);
+    if (!L.length) return void $('shot').replaceChildren(el('p', 'This part of the page couldn’t be shown as a photo. The Text view still works.'));
+    shots = L; shotOf = k; $('shot').replaceChildren(...mount(L)); $('shot').scrollTo(0, 0); fitShots(); sharpen(0);
+  }
+  // the same for the story that comes into view beside this one
+  const photoOf = s => { const L = cuts({ s }), f = mount(L), one = oneTo(L); for (const q of L) { q.d.style.width = Math.round(q.w * one) + 'px'; q.d.style.height = Math.round(q.h * one) + 'px'; } return f; };
+  // zoom the photo to z and keep the point that was at fx, fy under x, y
+  function photoAt(z, fx, fy, x = fx, y = fy) {
+    const D = $('shot'), f = shots.length && $('shot').querySelector('figure'); if (!f) return; const a = f.getBoundingClientRect(), u = (fx - a.left) / a.width, v = (fy - a.top) / a.height; scale = Math.max(.5, Math.min(6, z)); fitShots(); const b = f.getBoundingClientRect(); D.scrollLeft += b.left + u * b.width - x; D.scrollTop += b.top + v * b.height - y;
   }
   function setMode(m, write) {
     if (m === 'photo' && $('asPhoto').disabled) m = 'text';
@@ -364,6 +415,11 @@
     D.onpointerdown = e => { if (e.pointerType === 'mouse' && !e.button) { p = { x: e.clientX + D.scrollLeft, y: e.clientY + D.scrollTop }; D.classList.add('pan'); D.setPointerCapture(e.pointerId); } };
     D.onpointermove = e => { if (p) { D.scrollLeft = p.x - e.clientX; D.scrollTop = p.y - e.clientY; } }; D.onpointerup = D.onpointercancel = () => { p = null; D.classList.remove('pan'); }; }
   function openDlg() { if (!$('dlg').open) { $('dlg').insertBefore($('adj'), $('shot')); adjust(false); $('dlg').showModal(); } setMode(showing.s ? store.get('nr:mode', 'text') : showing.r ? store.get('nr:area', 'photo') : 'text'); $(mode === 'photo' ? 'shot' : 'read').focus({ preventScroll: true }); }
+  // the story that step(d) would open; { page } if that page isn't read yet; null if there is none
+  function beside(d) {
+    const L = pages[cur - 1]?.list || [], i = L.indexOf(showing?.s); if (i < 0) return null; if (L[i + d]) return L[i + d];
+    for (let p = cur + d; p > 0 && p <= doc.numPages; p += d) { const R = pages[p - 1]; if (!R) return { page: p }; if (R.list.length) return R.list[d > 0 ? 0 : R.list.length - 1]; } return null;
+  }
   async function step(d) {                            // next or previous story, on to the next page at the end
     const L = pages[cur - 1]?.list || [], n = showing?.s ? L[L.indexOf(showing.s) + d] : null; if (n) return show(n);
     for (let p = cur + d; p > 0 && p <= doc.numPages; p += d) { const R = await go(p); if (cur !== p) return; if (R?.list.length) { if ($('dlg').open) show(R.list[d > 0 ? 0 : R.list.length - 1]); return; } }
@@ -404,7 +460,8 @@
 
   /* ---------- copy for an AI tool: the request plus the story, as text or as a picture ---------- */
   let aiT = 0;
-  function aiSay(t, ms = 5000) { clearTimeout(aiT); $('ai').textContent = t || (NR.request?.().first === false ? 'Copy for AI' : 'Copy for AI Summary'); if (t && ms) aiT = setTimeout(aiSay, ms); }
+  function aiSay(t, ms = 5000) { clearTimeout(aiT); $('ai').textContent = t || (NR.request?.().first === false || NR.narrow?.() ? 'Copy for AI' : 'Copy for AI Summary'); if (t && ms) aiT = setTimeout(aiSay, ms); }
+  NR.aiSay = aiSay;
   function aiText(ask = NR.request().text) {
     const c = story(), body = c.rows ? c.rows.map(r => r.join(' | ')) : showing.s || c.words ? c.paras.map(p => p.t) : [], out = [ask];
     if (isScan(c)) out.push('Note: the text was read from a photo of the page, so a letter or figure may be wrong. Check the figures against other sources.');
@@ -443,12 +500,25 @@
   const pickFile = async f => { if (f) return openFile(f.name, await f.arrayBuffer(), true); };
   $('open').onclick = $('open2').onclick = () => $('file').click(); $('file').onchange = e => { pickFile(e.target.files[0]); e.target.value = ''; };
   $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1); $('page').onchange = e => go(+e.target.value);
-  const zoomTo = async z => { const D = $('desk'), a = (D.scrollLeft + D.clientWidth / 2) / D.scrollWidth, b = (D.scrollTop + D.clientHeight / 2) / D.scrollHeight; zoom = Math.max(.5, Math.min(4, z)); const p = draw(); D.scrollLeft = a * D.scrollWidth - D.clientWidth / 2; D.scrollTop = b * D.scrollHeight - D.clientHeight / 2; await p; };
+  const zoomTo = async z => { const D = $('desk'), a = (D.scrollLeft + D.clientWidth / 2) / D.scrollWidth, b = (D.scrollTop + D.clientHeight / 2) / D.scrollHeight; zoom = Math.max(.5, Math.min(6, z)); const p = draw(); D.scrollLeft = a * D.scrollWidth - D.clientWidth / 2; D.scrollTop = b * D.scrollHeight - D.clientHeight / 2; await p; };
   // two fingers: zoom to z and keep the point of the page that was at fx, fy under x, y (all on the screen)
-  async function zoomAt(z, fx, fy, x = fx, y = fy) {
-    const D = $('desk'), S = $('sheet'), r = S.getBoundingClientRect(), u = (fx - r.left) / r.width, v = (fy - r.top) / r.height, was = zoom; zoom = Math.max(1, Math.min(6, z)); const k = zoom / was, w = S.offsetWidth * k, h = S.offsetHeight * k;
-    S.style.width = w + 'px'; S.style.height = h + 'px'; D.classList.toggle('zoomed', zoom > 1.02); const q = S.getBoundingClientRect(); D.scrollLeft += q.left + u * w - x; D.scrollTop += q.top + v * h - y; await draw();
+  async function zoomAt(z, fx, fy, x = fx, y = fy, later = 0) {
+    const D = $('desk'), S = $('sheet'), r = S.getBoundingClientRect(), u = (fx - r.left) / r.width, v = (fy - r.top) / r.height, was = zoom; zoom = Math.max(ON_PHONE ? 1 : .5, Math.min(6, z)); const k = zoom / was, w = S.offsetWidth * k, h = S.offsetHeight * k;
+    S.style.width = w + 'px'; S.style.height = h + 'px'; D.classList.toggle('zoomed', zoom > 1.02); const q = S.getBoundingClientRect(); D.scrollLeft += q.left + u * w - x; D.scrollTop += q.top + v * h - y; clearTimeout(zoomT); if (later) zoomT = setTimeout(draw, later); else await draw();
   }
+  // Ctrl and the wheel, or two fingers on a touchpad: the page and the photo zoom at the pointer, text gets bigger or smaller
+  let zoomT = 0, turned = 0;
+  addEventListener('wheel', e => {
+    if (!e.ctrlKey) return; e.preventDefault(); let at = e.target.closest?.('#desk,#shot,#read,#flowScroll'), x = e.clientX, y = e.clientY; const box = e.target.closest?.('dialog'), d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; if (!at && (!box || box === $('dlg'))) {        // beside it, such as over the buttons: what is open, at its middle
+      at = $($('dlg').open ? mode === 'photo' ? 'shot' : 'read' : view === 'flow' ? 'flowScroll' : 'desk'); const q = at.getBoundingClientRect(); x = q.x + q.width / 2; y = q.y + q.height / 2;
+    }
+    if (!at || !d) return; const k = Math.exp(-Math.sign(d) * (Math.abs(d) < 50 ? Math.abs(d) * .01 : .16));
+    if (at.id === 'desk') { if (doc) zoomAt(zoom * k, x, y, x, y, 160); } else if (at.id === 'shot') photoAt(scale * k, x, y); else { turned += -d; if (Math.abs(turned) >= 40) { bigger(Math.sign(turned)); turned = 0; } }
+  }, { passive: false });
+  addEventListener('keydown', e => {                   // Ctrl with +, - and 0, as in a browser
+    if (!e.ctrlKey || e.altKey || !/^[-+=0]$/.test(e.key) || ON_PHONE) return; e.preventDefault(); const d = e.key === '0' ? 0 : e.key === '-' ? -1 : 1, pop = $('dlg').open; if (!doc && !pop) return;
+    if (pop && mode === 'photo') { if (d) size(d * 2); else { scale = 1; fitShots(); } } else if (pop || view === 'flow') { if (d) bigger(d * 2); else { T.fs = base.fs; dress(true); } } else zoomTo(d ? zoom * (d > 0 ? 1.3 : 1 / 1.3) : 1);
+  });
   $('in').onclick = () => zoomTo(zoom * 1.3); $('out').onclick = () => zoomTo(zoom / 1.3);
   $('pick').onclick = () => pickMode(!picking);
   addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
@@ -456,7 +526,7 @@
   // the Windows app hands over a PDF chosen with "Open with"
   if (self.APP_FILE) fetch('open-file').then(async r => { if (r.ok) openFile(decodeURIComponent(r.headers.get('x-name')), await r.arrayBuffer(), true); }).catch(e => console.error(e));
 
-  const KEYS = NR.keys = [['J or K', 'Next or previous story'], ['← or →', 'Previous or next story in the popup, previous or next page outside it'], ['Enter', 'Open the marked story'], ['Space', 'Scroll down, Shift and Space to scroll up'], ['P', 'Photo or Text in the popup, Page or Reader outside it'], ['B', 'Bookmark the story'], ['C', 'Copy for AI'], ['L', 'Listen, or stop listening'], ['+ or −', 'Bigger or smaller text, or page'], ['D', 'Dictionary panel, outside the popup'], ['/', 'Search your papers'], ['?', 'This list'], ['Esc', 'Close or cancel']];
+  const KEYS = NR.keys = [['J or K', 'Next or previous story'], ['← or →', 'Previous or next story in the popup, previous or next page outside it'], ['Enter', 'Open the marked story'], ['Space', 'Scroll down, Shift and Space to scroll up'], ['P', 'Photo or Text in the popup, Page or Reader outside it'], ['B', 'Bookmark the story'], ['C', 'Copy for AI'], ['L', 'Listen, or stop listening'], ['+ or −', 'Bigger or smaller text, or page'], ['Ctrl and the mouse wheel', 'Zoom the page or the photo at the pointer, or make the text bigger or smaller'], ['D', 'Dictionary panel, outside the popup'], ['/', 'Search your papers'], ['?', 'This list'], ['Esc', 'Close or cancel']];
   // the story the keys act on: the open one, or the marked one on the page
   const target = () => $('dlg').open ? showing?.s : pages[cur - 1]?.list[hotAt];
   async function move(d) {                             // J and K on the page: mark the next story without opening it
@@ -498,7 +568,7 @@
   }
 
   Object.defineProperties(NR, Object.getOwnPropertyDescriptors({      // live values: NR.cur is always the open page
-    go, show, find, openFile, openKept, tip, panel, setView, pickMode, reread, forget, explore, hold, saveFix, relink: join, mark, draw, at, story, storyText, cite, isScan, picture, aiText, copyAI, prose, chain, trim, KEEP, reach, hit, lean, frame, step, zoomAt, bigger, hot, chosenFile: f => pickFile(f),
+    go, show, find, openFile, openKept, tip, panel, setView, pickMode, reread, forget, explore, hold, saveFix, relink: join, mark, draw, at, story, storyText, cite, isScan, picture, aiText, copyAI, prose, chain, trim, KEEP, reach, hit, lean, frame, step, beside, zoomAt, photoAt, photoOf, picOf, rows, board, counted, articles, bigger, hot, chosenFile: f => pickFile(f),
     get doc() { return doc; }, get cur() { return cur; }, get pages() { return pages; }, get words() { return words; }, get paper() { return paper; }, get fix() { return fix; }, get showing() { return showing; }, get view() { return view; }, get mode() { return mode; }, get held() { return held; }, get busy() { return left.size > 0 || !!step1; }, get open() { return open; }, get zoom() { return zoom; }, get photoScale() { return scale; }, set photoScale(v) { scale = Math.max(.5, Math.min(6, v)); fitShots(); }, isRead, id,
     showMode: m => setMode(m), rest: () => photo.rest(), hurry: n => photo.hurry(n),
     // show a story that is only kept as text: a search result or clipping from another paper
