@@ -19,7 +19,8 @@ section{height:1500px;padding:34px 30px;page-break-after:always;overflow:hidden}
 header p{margin:6px 0 0;font:10px sans-serif}h2{font-size:30px;line-height:1.08;margin:0 0 10px}article{margin-bottom:26px;border-bottom:1px solid #111;padding-bottom:18px}
 .t{column-gap:16px;text-align:justify;hyphens:none}.t p{margin:0;text-indent:9px}.t .by{font:bold 8px sans-serif;text-indent:0;margin-bottom:6px;text-align:left}.b h2{font-size:24px}'''
 def page(t, a): return f'<section><header><h1>{t}</h1><p>MILL TOWN | MONDAY, 5 JANUARY 2026</p></header>{a}</section>'
-one = page('The Mill Town Sample', story('a', 'Library opens its new reading room to a full house', LONG * 2, 'ASHA MENON', 5) + story('b', 'Bus fares to stay the same until October', BUS * 2, 'RAVI KUMAR', 4) + story('b', 'Rain brings hope of a bigger mango harvest', MANGO * 3, 'LEELA JOSEPH', 4))
+# the last headline has two underlined lines, like a link: the thin rule under the first line must not cut it off
+one = page('The Mill Town Sample', story('a', 'Library opens its new reading room to a full house', LONG * 2, 'ASHA MENON', 5) + story('b', 'Bus fares to stay the same until October', BUS * 2, 'RAVI KUMAR', 4) + story('b', '<u>Rain brings hope of a bigger<br>mango harvest this year</u>', MANGO * 3, 'LEELA JOSEPH', 4))
 two = page('Sample Business', story('a', 'Mango traders expect lower prices from May', MANGO * 4, 'LEELA JOSEPH', 5) + story('b', 'Town adds fourteen electric buses to its fleet', BUS * 3, 'RAVI KUMAR', 4) + story('b', 'Street fair money helped to pay for the library', LONG * 2, 'ASHA MENON', 5))
 wrap = lambda b: f'<!DOCTYPE html><meta charset="utf-8"><style>{CSS}</style>{b}'
 with sync_playwright() as p:
