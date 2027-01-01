@@ -282,7 +282,7 @@ const Core = (() => {
     const SECT = /^(?:[A-Z][A-Za-z&’' ]{2,24}\s)?(\d{1,3})(?:\s[A-Z][A-Za-z&’' ]{2,24})?$/, running = l => l.y1 < H * .07 && l.size > S * 1.5 && SECT.test(l.s);
     let heads = H0.filter(live).filter(b => !(b.lines.length === 1 && running(b.lines[0]))), R = rest.filter(live);
     const SIGN = /^(?!.*(?:FROM|CONT|TURN|SEE)\b)[^A-Za-z]*(?:[A-Z][A-Z &]{2,16}[^A-Za-z]*)?P[Aa][CGcg][Ee]\s?\d{1,2}$/;      // "ECONOMY | Page 2"
-    heads = heads.filter(h => !SIGN.test(h.text) && !/^(?:https?:\/\/|www\.)?[\w-]+(?:\.[\w-]+)*\.(?:com|in|org|net)\W*$/i.test(h.text)); if (P.scan) R = R.filter(b => !(b.lines.length < 2 && SIGN.test(b.text)));
+    heads = heads.filter(h => !SIGN.test(h.text) && !/^(?:https?:\/\/|www\.)?[\w-]+(?:\.[\w-]+)*\.(?:com|in|org|net)\W*$|^\w{8,} com$/i.test(h.text)); if (P.scan) R = R.filter(b => !(b.lines.length < 2 && SIGN.test(b.text)));
     heads = heads.filter(h => !(h.text.split(' ').length < 2 && (h.size > S * 6 && h.y1 < H * .115 && (P.scan || !/[!]$/.test(h.text)) || h.y1 < H * .045 && CAPS(h.text)) && !/[.?]$/.test(h.text)));
     // "Yan Yujie and Hou Liqiang report", set larger than the text: the writers of the story, not a story of its own
     const NAMED = /^(?:By )?[A-Z][\p{L}.’'-]*(?: [A-Z][\p{L}.’'-]*){1,3}(?:(?:,| and| &) [A-Z][\p{L}.’'-]*(?: [A-Z][\p{L}.’'-]*){0,3})* (?:reports?|writes?)$/u;
@@ -323,7 +323,9 @@ const Core = (() => {
     });
     for (const b of R) { b.text = b.lines.map(l => l.s).join(' '); b.n = b.text.length; }
     const isBody = b => (Math.abs(b.size - S) < .36 && b.n > 3) || (b.lines.length >= 4 && b.size >= S * .78 && b.size <= S * 1.15 && b.n > 90) || (b.lines.length >= 5 && b.size > S && b.size < S * 1.42 && b.n > 260);
-    let body = R.filter(isBody);
+    const kind = {}; for (const b of R) if (b.lines.length > 3 && b.size > S * 1.05 && b.size < S * 1.42 && b.n > 120) { const k = b.font + b.size.toFixed(1); (kind[k] = kind[k] || []).push(b); }
+    const short = b => (kind[b.font + b.size.toFixed(1)] || []).length > 4 && b.lines.length > 3 && b.n > 90;
+    let body = R.filter(b => isBody(b) || short(b));
     const strong = P.hr.filter(r => r.t >= 2.6 && r.x1 - r.x0 > S * 9);
     const panels = P.panels.filter(p => (p.y1 > top + 20));
     const panelOf = b => panels.filter(p => cx(b) > p.x0 && cx(b) < p.x1 && cy(b) > p.y0 && cy(b) < p.y1 && ovl(b.y0, b.y1, p.y0, p.y1) > (b.y1 - b.y0) * .6 && ovl(b.x0, b.x1, p.x0, p.x1) > w(b) * .6).sort((a, c) => (w(a) * (a.y1 - a.y0)) - (w(c) * (c.y1 - c.y0)))[0] || null;
@@ -333,25 +335,38 @@ const Core = (() => {
     const says = {}; for (const b of R) { const m = b.text.match(/^([A-Z][A-Za-z .]{2,22}): /); if (m) says[m[1]] = (says[m[1]] || 0) + 1; }
     for (const k in says) if (says[k] < 3 || k === k.toUpperCase() || !k.includes(' ') && ![...heads, ...R].some(b => b.text.split(' ').length < 5 && b.text.endsWith(' ' + k) && /^[A-Z][^@,:|\d]+$/.test(b.text))) delete says[k];      // a place, not a person with a first name
     for (const b of R) {
-      if (!b.lines[0].bold || b.lines.length > 5 || b.n > 130 || b.n < 8 || CAPS(b.text) || /[?.:]$/.test(b.text) || b.size < S * .85 || /@|\b(bureau|TNN|agencies|PTI|correspondent)\b/i.test(b.text)) continue;
+      const big = b.size > S * 1.3 && heads.some(h => h.font === b.font && !h.minor), same1 = b.size > S * 1.1 ? R.filter(q => q.font === b.font && Math.abs(q.size - b.size) < .2 && q.lines.length < 4 && q.n < 90) : [], kin = same1.length > 2 && same1.every(q => q.text.split(' ').length > 3) && same1.map(q => R.filter(t => t.y0 > q.y1 - S * .5 && t.y0 - q.y1 < S * 1.6 && Math.abs(t.x0 - q.x0) < 3)[0]).filter(t => t && t.n > 100).filter((t, i, a) => a.every(z => DONE(z.text))).length > 2;
+      if (!b.lines[0].bold && !big || b.lines.length > 5 || b.n > 130 || b.n < 8 || CAPS(b.text) || /[?.:]$/.test(b.text) || b.size < S * .85 || /@|\b(bureau|TNN|agencies|PTI|correspondent)\b/i.test(b.text)) continue;
       if (b.text.split(' ').length < 5 || /^(?:[A-Z][\w.’'-]*|and|&|,|\s)+$/.test(b.text) && /,| and | & /.test(b.text)) { const o = [...heads, ...R].filter(q => q !== b && ovl(q.x0, q.x1, b.x0, b.x1) > w(b) * .5 && q.y1 <= b.y0 + S * .6).sort((x, y) => y.y1 - x.y1)[0]; if (o && (o.size > S * 1.12 || heads.includes(o))) continue; }
       const nx = near(b, R, true).filter(q => q !== b).sort((x, y) => x.y0 - y.y0)[0];
-      if (nx && b.size > S * 1.22 && nx.y0 - b.y1 < S * 1.6 && Math.abs(nx.x0 - b.x0) < 3 && Math.abs(nx.size - S) > .3 && nx.size < S * 1.1 && nx.n > 140 && /^[A-Z“‘]/.test(nx.text)) { b.minor = true; b.own = nx; heads.push(b); continue; }      // set in the paper's type for short news
+      if (nx && (b.size > S * 1.22 || kin) && nx.y0 - b.y1 < S * 1.6 && Math.abs(nx.x0 - b.x0) < 3 && (big || kin || Math.abs(nx.size - S) > .3) && nx.size < S * 1.1 && nx.n > 140 && /^[A-Z“‘]/.test(nx.text)) { b.minor = true; b.own = nx; heads.push(b); continue; }      // set in the paper's type for short news
       if (nx && nx.y0 - b.y1 < S * 14 && /^[A-Z][A-Za-z .]{2,22}: /.test(nx.text) && !says[nx.text.split(':')[0]]) { b.own = nx; b.minor = true; heads.push(b); }
+    }
+    for (const b of R) {
+      if (b.minor || b.lines.length > 4 || b.n > 130 || b.n < 20 || !b.lines[0].bold || b.text.split(' ').length < 5 || /[?.:]$/.test(b.text) || heads.filter(h => h.own && h.font === b.font && Math.abs(h.size - b.size) < .2 && Math.abs(h.x0 - b.x0) < 3).length < 2) continue;
+      const nx = near(b, R, true).filter(q => q !== b && q.lines.length > 2).sort((x, y) => x.y0 - y.y0)[0]; if (nx && !nx.minor && nx.n > 100 && nx.y0 - b.y1 < S * 14 && /^[A-Z“‘]/.test(nx.text) && heads.some(h => h.own && h.own.font === nx.font && Math.abs(h.own.size - nx.size) < .2)) { b.own = nx; b.minor = true; heads.push(b); }
     }
     body = body.filter(b => !b.minor);
 
-    // decks and kickers belong to the headline they touch
     heads.sort((a, b) => b.size - a.size);
+    // one headline over two stories side by side, each with a headline and a text of its own
+    for (const h of heads) {
+      if (h.gone || h.minor || h.size < S * 3) continue;
+      const u = heads.filter(d => d !== h && !d.gone && !d.minor && d.size > S * 2.6 && d.size < h.size * .95 && d.y0 > h.y1 - S && d.y0 - h.y1 < S * 5 && d.x0 > h.x0 - S && d.x0 < h.x1 && d.text.split(' ').length > 3).sort((a, b) => a.x0 - b.x0);
+      if (u.length !== 2 || u[1].x0 < u[0].x1 + S || Math.abs(u[0].y0 - u[1].y0) > S || !u.every(d => body.some(b => b.n > 200 && b.y0 > d.y1 - S && Math.abs(b.x0 - d.x0) < S))) continue;
+      for (const d of u) d.kicker = h.text; h.gone = true;
+    }
+    // decks and kickers belong to the headline they touch
     for (const h of heads) {
       if (h.gone) continue;
       h.label = h.text.split(' ').length < 4 && (CAPS(h.text) || /\.$/.test(h.text));
       if (h.label && h.size > S * 4 && heads.some(d => d !== h && d.size > S * 1.5 && d.y0 > h.y1 - S && d.y0 - h.y1 < S * 2.5 && w(d) > w(h) * .75 && d.text.split(' ').length > 6)) h.label = false;
       if (h.label) continue;
       for (const d of [...heads, ...R]) {
-        if (d === h || d.gone || d.minor || d.size > h.size * .9 || d.size < S * 1.12 || d.n > (h.size > S * 4 ? 420 : 220) || h.minor) continue;
+        if (d === h || d.gone || d.minor || short(d) || d.size > h.size * .9 || d.size < S * 1.12 || d.n > (h.size > S * 6 && d.size > S * 1.5 && w(d) > w(h) * .8 ? 800 : h.size > S * 4 ? 420 : 220) || h.minor) continue;
         const o = ovl(h.x0, h.x1, d.x0, d.x1) / Math.min(w(d), w(h)); if (o < .5) continue;
-        if (d.x0 - h.x0 > S * 4 && Math.abs(cx(d) - cx(h)) > S * 4 && w(d) < w(h) * .7 && heads.includes(d) && R.some(b => (b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > w(d) * .5 && (b.lines[0].drop || /^[A-Z][\w .()/’'-]{2,30}: ?[A-Z“‘]/.test(b.text) || /^(?=[A-Z’'&() ]{9})[A-Z’'&]{2,} [A-Z’'&(]{2,}/.test(b.text))) || b.lines.length < 3 && b.text.split(' ').length < 9 && (b.lines[0].bold || CAPS(b.lines[0].s)) && b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > 5)) continue;      // starts further along: a story of its own
+        if (d.x0 - h.x0 > S * 4 && Math.abs(cx(d) - cx(h)) > S * 4 && w(d) < w(h) * .7 && heads.includes(d) && R.some(b => (b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > w(d) * .5 && (b.lines[0].drop || /^[A-Z][\w .()/’'-]{2,30}: ?[A-Z“‘]/.test(b.text) || /^(?=[A-Z’'&() ]{9})[A-Z’'&]{2,} [A-Z’'&(]{2,}/.test(b.text))) || b.lines.length < 3 && b.text.split(' ').length < 9 && (b.lines[0].bold || CAPS(b.lines[0].s) || /\S @ ?\p{Lu}/u.test(b.text)) && b.y0 > d.y1 - S && b.y0 - d.y1 < S * 4 && ovl(b.x0, b.x1, d.x0, d.x1) > 5)) continue;      // starts further along: a story of its own
+        if (h.size > S * 6 && d.size > S * 1.9 && w(d) < w(h) * .6 && Math.abs(cx(d) - cx(h)) > S * 4 && heads.includes(d) && d.text.split(' ').length > 3) continue;      // one of several stories under a poster headline
         const above = h.extra?.length && h.extra.every(q => q.y0 > d.y1 - S * .5), gap = d.y0 - (h.deckY && (above || (h.extra || []).every(q => ovl(q.x0, q.x1, d.x0, d.x1) < 5)) ? h.y1 : h.deckY || h.y1);      // above: it stands between the headline and what was already taken
         if (gap > -Math.max(S, h.size * .3) && gap < Math.max(S * 2.6, h.size * .85) && !(strong.some(r => r.y0 > h.y1 && r.y1 < d.y0 && r.x1 - r.x0 > w(h)))) { if (d.text.split(' ').length < 3 && d.size < h.size * .7) { h.kicker = d.text; h.deckY = h.deckY || h.y1; h.deck = h.deck || ''; d.gone = true; continue; } h.deck = above ? d.text + ' ' + h.deck : (h.deck ? h.deck + ' ' : '') + d.text; h.deckY = Math.max(h.deckY || 0, d.y1); (h.extra = h.extra || []).push(d); d.gone = true; }
         else if (h.y0 - d.y1 > -S && h.y0 - d.y1 < S * 2 && d.text.split(' ').length < 7 && d.size < h.size * .8) { h.kicker = d.text; d.gone = true; }
@@ -362,14 +377,15 @@ const Core = (() => {
     // big quotes set inside a column are not headlines
     heads = heads.filter(h => {
       if (h.minor) return true;
-      const under = near(h, body, true).sort((a, b) => a.y0 - b.y0)[0], over = near(h, body, false).sort((a, b) => b.y1 - a.y1)[0];
+      const line = b => b.n < 60 && b.lines.length < 3 && b.lines[0].bold, real = body.filter(b => !line(b));
+      const under = near(h, real, true).sort((a, b) => a.y0 - b.y0)[0], over = near(h, real, false).filter(b => !(b.n < 300 && b.lines.length < 5 && P.pics.some(p => b.y0 - p.y1 > -S && b.y0 - p.y1 < S * 1.5 && ovl(p.x0, p.x1, b.x0, b.x1) > w(b) * .6))).sort((a, b) => b.y1 - a.y1)[0];      // not the words under a picture
       const words = h.text.split(' ').length;
       if (h.size > S * 2.6) return true;
       const c = under && under.y0 - h.y1 < S * 4 && /^[a-z]/.test(under.text) && w(h) < w(under) * 1.4;
-      const signed = R.some(b => !body.includes(b) && b.lines.length < 3 && b.y0 > h.y1 - S && b.y1 < h.y1 + S * 7 && ovl(b.x0, b.x1, h.x0, h.x1) > 5 && (/@/.test(b.text) || /^(our bureau|press trust|by )/i.test(b.text) || (b.lines[0].bold && b.text.split(' ').length < 5)));
+      const signed = R.some(b => (!body.includes(b) || line(b)) && b.lines.length < 3 && b.y0 > h.y1 - S && b.y1 < h.y1 + S * 7 && ovl(b.x0, b.x1, h.x0, h.x1) > 5 && (/@/.test(b.text) || /^(our bureau|press trust|by )/i.test(b.text) || (b.lines[0].bold && b.text.split(' ').length < 5)));
       // the column above may simply run on into the next column, beside this headline
       const runsOn = over && under && /^[A-Z“‘"]/.test(under.text) && body.some(q => q !== under && q.x0 > over.x1 - 2 && q.x0 - over.x1 < S * 4 && q.y0 < over.y1 && q.y1 > over.y0 && /^[a-z]/.test(q.text));
-      const u = over && !runsOn && !signed && !h.label && h.size < S * 1.9 && h.y0 - over.y1 < S * 4 && !DONE(over.text) && w(h) < w(over) * 1.4;
+      const u = over && (!under || over.font === under.font || over.lines.length > 4) && !runsOn && !signed && !h.label && h.size < S * 1.9 && h.y0 - over.y1 < S * 4 && !DONE(over.text) && w(h) < w(over) * 1.4;
       const q = words > 11 && w(h) < W * .3 && h.lines.length > 4 && !signed && h.size < S * 1.9;
       if (c || u || q) { h.quote = true; R.push(h); return false; }
       return true;
@@ -386,6 +402,16 @@ const Core = (() => {
       }
       h.r1 = Math.max(h.x1, R1); h.r0 = Math.min(h.x0, R0);
     }
+    for (const A of heads) {
+      const strap = CAPS(A.text) && A.size < S * 2.2 && A.text.split(' ').length > 5; if (A.gone || A.minor || A.size > S * 4 || !strap && (A.text.split(' ').length > 3 || /\d/.test(A.text))) continue;
+      const u = heads.filter(q => q !== A && !q.gone && !q.minor && q.y0 > A.y1 - S && q.y0 - A.y1 < H * .25 && cx(q) > A.r0 && cx(q) < A.r1 && !(A.y1 < q.y0 && P.hr.some(r => r.y0 > A.y1 + S * 2 && r.y1 < q.y0 && cx(q) > r.x0 && cx(q) < r.x1 && r.x1 - r.x0 > w(q)))), B = u.sort((a, b) => b.size - a.size)[0];
+      if (!B || body.some(b => b.n > 90 && ovl(b.x0, b.x1, A.x0, A.x1) > S && b.y0 > A.y1 - S && b.y0 < B.y0 - S && b.y1 < B.y0 + S)) continue;      // it has a text of its own
+      if (B.size < A.size * (strap ? 1.8 : 1.1) || B.label || u.some(q => q !== B && q.size > B.size * .6) || panelOf(A) !== panelOf(B)) continue;
+      const beside = body.some(b => b.n > 200 && b.y0 > A.y1 - S && b.y0 < B.y0 && b.y1 > B.y1 && cx(b) > A.r0 && cx(b) < A.r1);      // its text starts higher than the headline
+      if (!beside && !(B.y0 - A.y1 < S * 5 && Math.abs(A.x0 - B.x0) < S * 2) && !(strap && B.size > A.size * 2.5 && B.y0 - A.y1 < S * 3 && A.x0 < B.x0 && A.x1 > B.x1)) continue;
+      B.kicker = B.kicker || A.text; B.top = A; B.r0 = Math.min(A.r0, B.r0); B.r1 = Math.max(A.r1, B.r1); A.gone = true;
+    }
+    heads = heads.filter(h => !h.gone);
     const covers = (A, h) => cx(h) > A.r0 && cx(h) < A.r1 && A.y1 <= h.y0 + S;
     for (const h of [...heads].sort((a, b) => a.size - b.size)) {
       if (h.minor) continue;
@@ -393,8 +419,10 @@ const Core = (() => {
       const between = body.some(b => ovl(b.x0, b.x1, h.x0, h.x1) > w(h) * .15 && b.y0 > A.y1 - S && b.y1 < h.y0 + S) || strong.some(r => r.y0 > A.y1 + S * 4 && r.y1 < h.y0 && cx(h) > r.x0 && cx(h) < r.x1);
       const ov = near(h, body, false).sort((a, b) => b.y1 - a.y1)[0], un = near(h, body, true).sort((a, b) => a.y0 - b.y0)[0];
       if ((cx(h) < A.x0 || cx(h) > A.x1) && un && un.y0 - h.y1 < S * 5 && un.n > 400 && (un.lines[0].drop || /^[A-Z“‘]/.test(un.text)) && w(un) < W * .3) continue;
+      if (h.label && un && /^[a-z]/.test(un.text) && un.y0 - h.y1 < S * 5) { h.gone = true; continue; }      // "TOI EXCLUSIVE", over a column that runs on
       if (h.label && ov && un && ov.font === un.font && Math.abs(ov.size - un.size) < .2 && un.y0 - ov.y1 < S * 10) { h.gone = true; A.kicker = A.kicker || h.text; continue; }
       if (/\?$/.test(h.text) && h.size < A.size * .7 && heads.filter(q => Math.abs(q.size - h.size) < .3 && /\?$/.test(q.text) && covers(A, q)).length > 1) { h.sub = true; for (const l of h.lines) l.sub = true; }
+      else if (h.text.split(' ').length < 5 && !/\d/.test(h.text) && h.size < S * 2 && A.size > S * 2.5 && heads.filter(q => q.font === h.font && Math.abs(q.size - h.size) < .3 && q.text.split(' ').length < 5 && covers(A, q)).length > 3) { h.sub = true; for (const l of h.lines) l.sub = true; }      // titles of the parts of one graphic
       else if (h.text.split(' ').length < 4 && (!between || Object.keys(says).some(k => h.text.includes(k))) && h.y0 - A.y1 < H * .35) { h.gone = true; A.kicker = A.kicker || h.text; }
     }
     for (const h of heads) if (h.sub) { h.gone = true; body.push(h); R.push(h); }
@@ -425,11 +453,13 @@ const Core = (() => {
       col.sort((a, c) => a.x0 - c.x0); return col.length > 1 && col.every(c => r.y0 - c.end.y1 < S * 3.5) && DONE(col.at(-1).end.text) && !/^[a-z]/.test(b.text);
     });
     const puzzles = lines.filter(l => l.s.length < 40 && /\b(?:sudoku|crossword)\b/i.test(l.s)), puzzle = (s, b) => puzzles.some(p => p.y0 > s.head.y1 && p.y1 <= b.y0 + 2 && cx(b) > p.x0 - S && cx(b) < p.x0 + S * 34);
-    const apart = (s, b) => chart(s, b) || puzzle(s, b) || closed(s, b) || P.hr.some(r => r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && inBox(r, s)) || strong.some(r => !boxEnd(r, s, b) && !bare(r, s, b) && r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && (r.x1 - r.x0 > w(b) * 1.3 || (r.y0 - s.head.y1 > S * 14 && r.x1 - r.x0 > w(b) * .9)))
+    // a line across the page, right above another headline, ends what stands over it
+    const floor = (s, b) => P.hr.some(r => r.y0 > s.head.y1 + S * 3 && r.y1 < b.y0 + 2 && r.x1 - r.x0 > W * .55 && r.x0 < s.head.x0 + S && r.x1 > s.head.x1 - S && cx(b) > r.x0 && cx(b) < r.x1 && S_.some(o => o !== s && !o.head.minor && o.head.size > S * 1.8 && o.head.y0 > r.y0 - 2 && o.head.y0 - r.y1 < S * 5 && o.head.y0 < b.y1 && o.head.x0 > r.x0 - S && o.head.x1 < r.x1 + S));
+    const apart = (s, b) => floor(s, b) || chart(s, b) || puzzle(s, b) || closed(s, b) || P.hr.some(r => r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && inBox(r, s)) || strong.some(r => !boxEnd(r, s, b) && !bare(r, s, b) && r.y0 > s.head.y1 + S && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && (r.x1 - r.x0 > w(b) * 1.3 || (r.y0 - s.head.y1 > S * 14 && r.x1 - r.x0 > w(b) * .9)))
       || P.hr.some(r => !bare(r, s, b) && r.y0 > s.head.y1 + S * 3 && r.y1 < b.y0 + 2 && cx(b) > r.x0 && cx(b) < r.x1 && r.x1 - r.x0 > Math.max(w(s.head) * 1.25, w(b) * 2.6) && r.x1 - r.x0 < W * 1.01);
     const pick = b => {
       const pb = panelOf(b);
-      let c = S_.filter(s => s.head.y1 <= b.y0 + S * .6 && cx(b) > s.head.r0 && cx(b) < s.head.r1);
+      let c = S_.filter(s => (s.head.top || s.head).y1 <= b.y0 + S * .6 && !(s.head.top && ovl(s.head.x0, s.head.x1, b.x0, b.x1) > S && b.y1 < s.head.y0 + S && b.n < 90) && cx(b) > s.head.r0 && cx(b) < s.head.r1);
       if (pb) { const own = c.filter(s => s.panel === pb || (s.panel && inside(pb, s.panel) === false && inside(b, s.panel))); if (own.length) c = own; else return { s: c.sort((a, d) => d.head.y1 - a.head.y1)[0], boxed: true }; }
       else c = c.filter(s => !s.panel);
       const shut = c.filter(s => closed(s, b)); c = c.filter(s => !apart(s, b) && !shut.some(q => q !== s && q.head.y0 > s.head.y1));
